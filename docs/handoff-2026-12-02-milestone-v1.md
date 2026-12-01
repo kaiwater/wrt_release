@@ -70,6 +70,10 @@ ccache       约 10 GB
 
 ### 3.1 发布
 
+> 2026-12-02 按「不要历史」方案重建了公开仓库，tag 和 GitHub Release 已清空；
+> 固件仍在本地 / iCloud，旧仓库的资产保留在私有归档
+> `kaiwater/wrt_release-prehist-20261202`。
+
 ```text
 AX6600        26.11.30_22.15.26_jdcloud_ipq60xx_libwrt
 AP8220        26.11.30_20.05.51_aliyun_ap8220_libwrt
