@@ -1,0 +1,25 @@
+# AP patrol targets — 示例文件
+#
+# 真实文件是 tools/ap-patrol/targets.conf，已被 .gitignore 排除。
+# 首次部署或换机器时：
+#   cp tools/ap-patrol/targets.conf.example tools/ap-patrol/targets.conf
+# 然后把地址换成自己的内网地址。
+#
+# ip|luci-section|expected_blocks|require_5g|critical_5g|label
+#
+# expected_blocks: minimum number of frequency blocks the endpoint should return
+# require_5g:      1 = at least one >=4900 MHz block is required
+# critical_5g:     1 = missing/n-a 5G is FAIL, otherwise WARN
+
+192.0.2.144|cfg0a9944|2|1|0|RAX3000MeH
+192.0.2.146|cfg0a9944|2|1|0|RAX3000M128
+192.0.2.148|cfg0a9944|2|1|0|RAX3000M256
+192.0.2.149|cfg0a9944|2|1|0|WR30U
+192.0.2.145|cfg0a9944|2|1|0|AP8220-P1
+192.0.2.150|cfg0a9944|3|1|0|AX6600-P1
+192.0.2.151|cfg0a9944|3|1|0|AX6600-P2
+192.0.2.155|cfg0a9944|2|1|0|AP8220-P2
+192.0.2.156|cfg0a9944|2|1|0|AP8220-P3
+192.0.2.23|cfg0a9944|3|1|0|AX3600
+192.0.2.152|cfg099944|2|1|1|XR1710G
+192.0.2.153|cfg0a9944|2|1|0|BE12Pro

@@ -1,0 +1,27 @@
+# 文档索引
+
+## 流程
+
+- [项目交接 · 里程碑 v1](handoff-2026-12-02-milestone-v1.md) — 入口：项目地图、当前状态、
+  决策约束、盘点清单与附录
+- [附录 A · 多 Agent 职责分工](handoff-2026-12-02-agent-roles.md) — 「构建 + 跟踪」与
+  「调查（按 case）」的范围、共享技能与交接方式
+- [附录 B · 调查 case 索引](issues/README.md) — case 生命周期、模板与当前 case
+- 附录 C · 发布历史与基线 — `tools/release-baseline.tsv` + `changelogs/`（数据，不是文档）
+- [附录 D · 会话交接：构建与跟踪](handoff-2026-12-01-build-and-tracking.md) — 构建体系、
+  当前发布进度、上游跟踪与常用命令
+- [Git 历史脱敏](git-history-rewrite.md) — 已 push 的敏感信息需要重写历史时的流程与代价
+- [固件升级与发布流程](firmware-update-workflow.md) — 上游检查、Lima 构建、iCloud 备份、
+  pre-upgrade 门禁、刷机验收、归档、release 与 release-baseline
+
+## 设备与功能
+
+- [ksmbd 快速设置](ksmbd-quickstart.md) — 内核模式 SMB 的 LuCI 路径、账号、共享与排错
+- [SMB 发现依赖](smb-discovery-deps.md)
+- [软件包清单](package-inventory.md)
+
+## 其它
+
+- `api/`：接口与脚本说明
+- `issues/`：调查 case（按 case 一个文件，见 `issues/README.md`）
+- `proposals/`：方案草案

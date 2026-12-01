@@ -1,0 +1,12 @@
+#!/bin/sh /etc/rc.common
+# mt_wifi 空口质量采集服务
+# 每秒更新 /tmp/mtwifi_airquality.dat，供 rax0_dash.sh / getDbm / Web API 读取
+START=99
+USE_PROCD=1
+
+start_service() {
+    procd_open_instance
+    procd_set_param command /bin/sh /root/mtwifi_dash.sh
+    procd_set_param respawn
+    procd_close_instance
+}

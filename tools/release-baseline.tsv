@@ -1,0 +1,29 @@
+# Release -> chasey 25.12 commit baseline.
+#
+# The build workflows clone chasey-dev/immortalwrt-mt798x-rebase directly,
+# so the only reliable released node is the chasey commit that the latest
+# release was built from.  Record it here whenever a release is published.
+#
+# Format: <release repo>\t<tag>\t<chasey commit>\t<note>
+kaiwater/immortalwrt-mt798x-build	wr30u-minimal-20261118	458d2f7e9295ee3709dc4f0d5ca5fabbd4cc1863	verified: image DISTRIB_REVISION=r0-458d2f7
+kaiwater/immortalwrt-mt798x-25.12	redmi-ax6000-passwall-slim-20261118	458d2f7e9295ee3709dc4f0d5ca5fabbd4cc1863	6.12.116 build, same chasey tree
+kaiwater/immortalwrt-mt798x-25.12	build-20261116-24-local	458d2f7e9295ee3709dc4f0d5ca5fabbd4cc1863	devices report r0-458d2f7
+kaiwater/wrt_release	26.11.16_16.27.00_jdcloud_ipq60xx_libwrt	6c363ced06ee6dc0c49092a8da087e1dc45f17c9	LibWrt 25.12-nss, kernel 6.12.116
+kaiwater/wrt_release	26.11.12_02.22.09_aliyun_ap8220_immwrt	f9b0ce7650fdcc7f4793256a3ae43c1132e2bc49	VIKINGYFY main
+kaiwater/wrt_release	26.11.16_17.13.00_tenda_be12_pro_immwrt	dca94685cd73309b9902b1976aab4b2deccf86eb	chasey 25.12-dev-wifi7
+kaiwater/wrt_release	26.11.21_13.41.40_aliyun_ap8220_libwrt	000a4e74b17edfdc296f9eaa674344fc0adaaf95	LibWrt 25.12-nss, kernel 6.12.116
+kaiwater/wrt_release	26.11.21_13.57.33_xiaomi_ax3600_libwrt	000a4e74b17edfdc296f9eaa674344fc0adaaf95	LibWrt 25.12-nss, kernel 6.12.116
+kaiwater/wrt_release	26.11.21_17.47.53_jdcloud_ipq60xx_libwrt	000a4e74b17edfdc296f9eaa674344fc0adaaf95	LibWrt 25.12-nss, kernel 6.12.116, geo+lists
+kaiwater/wrt_release	26.11.24_21.09.18_jdcloud_ipq60xx_libwrt	000a4e74b17edfdc296f9eaa674344fc0adaaf95	haproxy 3.4.6, geo+lists
+kaiwater/wrt_release	26.11.24_21.48.44_aliyun_ap8220_libwrt	000a4e74b17edfdc296f9eaa674344fc0adaaf95	haproxy 3.4.6, lists
+kaiwater/wrt_release	26.11.24_22.01.06_tenda_be12_pro_immwrt	dca94685cd73309b9902b1976aab4b2deccf86eb	haproxy 3.4.6, chasey wifi7
+kaiwater/immortalwrt-mt798x-build	rax3000m-20261124	458d2f7e9295ee3709dc4f0d5ca5fabbd4cc1863	RAX3000M / 256M / ME, haproxy 3.2.21
+kaiwater/wrt_release	26.11.28_08.07.28_jdcloud_ipq60xx_libwrt	54a6920bd4ac42310290de5c7fa39c590bdfdd48	kernel 6.12.118, coreutils-sort
+kaiwater/wrt_release	26.11.28_08.30.45_aliyun_ap8220_libwrt	54a6920bd4ac42310290de5c7fa39c590bdfdd48	kernel 6.12.118, coreutils-sort
+kaiwater/wrt_release	26.11.28_08.49.43_xiaomi_ax3600_libwrt	54a6920bd4ac42310290de5c7fa39c590bdfdd48	kernel 6.12.118, coreutils-sort
+kaiwater/wrt_release	26.11.30_10.38.29_tenda_be12_pro_immwrt	dca94685cd73309b9902b1976aab4b2deccf86eb	BE12 Pro passwall, no flash
+kaiwater/wrt_release	26.11.30_11.37.01_tenda_be12_pro_openclash	dca94685cd73309b9902b1976aab4b2deccf86eb	BE12 Pro OpenClash, no flash
+kaiwater/wrt_release	26.11.30_17.57.47_tenda_be12_pro_xray	dca94685cd73309b9902b1976aab4b2deccf86eb	BE12 Pro xray-only, no flash
+kaiwater/wrt_release	26.11.30_22.15.26_jdcloud_ipq60xx_libwrt	82007b7ec2ee6a0f1b1995b5f71bce5e791d3c95	xray+sing-box, kernel 6.12.118
+kaiwater/wrt_release	26.11.30_20.05.51_aliyun_ap8220_libwrt	54a6920bd4ac42310290de5c7fa39c590bdfdd48	xray+sing-box, kernel 6.12.118
+kaiwater/immortalwrt-mt798x-build	rax3000m-20261130	458d2f7e9295ee3709dc4f0d5ca5fabbd4cc1863	256M xray, Me new build

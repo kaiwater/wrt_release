@@ -1,0 +1,6 @@
+#!/bin/sh
+# 提交前阻断现场信息（私网地址 / MAC / UUID / 本机路径 / 私钥）。
+# 启用: git config core.hooksPath .githooks
+# 跳过: git commit --no-verify（仅确知是误报时）
+root=$(git rev-parse --show-toplevel) || exit 0
+exec "$root/tools/check-sensitive.sh" --staged
