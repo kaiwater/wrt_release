@@ -257,8 +257,9 @@ XR1710G DFS 160MHz + 后台雷达
   记录：changelogs/2026-12-01_1900_commit-redaction.md
 
 仍待处理：
-  - 历史提交里的旧文本未重写，需要时单独做 history rewrite
-  - docs/api/、docs/issues/ 尚未提交（内容已脱敏）
+  - 2026-12-02 已按「不要历史」方案重建公开仓库（单提交），
+    旧历史保留在私有归档 `kaiwater/wrt_release-prehist-20261202`
+  - docs/api/、docs/issues/ 为本地分析文档，未提交（按约定不贸然入库）
 ```
 
 ### 2.8 设备清单（只写角色，不写地址）

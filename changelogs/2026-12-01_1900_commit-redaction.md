@@ -93,6 +93,8 @@ git status --short                → 无 .DS_Store / tapchk / relbase / 真实�
 ## 注意
 
 - 只改工作树，没有重写 git 历史；旧提交和已有 Release 里仍是脱敏前的文本。
+  2026-12-02 已按「不要历史」方案重建公开仓库（单提交），旧历史只保留在
+  私有归档 `kaiwater/wrt_release-prehist-20261202`。
   需要彻底清理要单独做 history rewrite。
 - 改动覆盖 22 个文本文件；另有 2 个巡检脚本去掉内置真实 UUID，
   真实部署配置改为忽略、只提交 `*.example`。

@@ -17,7 +17,8 @@
 # 基线取自各自最近一次 release：
 #   1-3: release 正文里的 "Upstream: ... @ <rev>" 或 "Source: ... @ <rev>"
 #   4:   tools/release-baseline.tsv 里记录的、该 release 使用的 chasey commit
-# 取不到时回退为 release 日期之前的最后一个上游提交。
+# 取不到时回退为 release 日期之前的最后一个上游提交；
+# release 不存在（例如仓库重建后）时回退到 tools/upstream-baseline.tsv。
 #
 # 1) 之后会额外列出 LibWrt 线内各设备（AX6600 / AX3600 / AP8220）各自落后 HEAD 多少，
 #    因为同一条上游线里，每台设备最近一次 release 的基线可能不同。
@@ -33,6 +34,7 @@ BASELINE_FILE=${BASELINE_FILE:-$SCRIPT_DIR/release-baseline.tsv}
 CHASEY_REPO=${CHASEY_REPO:-chasey-dev/immortalwrt-mt798x-rebase}
 MAX_COMMITS=${MAX_COMMITS:-30}
 LIBWRT_DEVICES=${LIBWRT_DEVICES:-"jdcloud_ipq60xx_libwrt xiaomi_ax3600_libwrt aliyun_ap8220_libwrt"}
+BASELINE_FALLBACK=${BASELINE_FALLBACK:-$SCRIPT_DIR/upstream-baseline.tsv}
 
 die() { echo "$*" >&2; exit 1; }
 
@@ -86,6 +88,11 @@ first_commit_before() { # repo branch YYYY-MM-DD
 release_baseline_sha() { # repo tag -> chasey commit recorded in release-baseline.tsv
 	[ -f "$BASELINE_FILE" ] || return 0
 	awk -F'\t' -v r="$1" -v t="$2" '$1 == r && $2 == t { print $3; exit }' "$BASELINE_FILE"
+}
+
+fallback_row() { # key -> repo<TAB>branch<TAB>sha（release 不存在时使用）
+	[ -f "$BASELINE_FALLBACK" ] || return 0
+	awk -F'\t' -v k="$1" '$1 == k { print $2 "\t" $3 "\t" $4; exit }' "$BASELINE_FALLBACK"
 }
 
 latest_release_any() { # repo <TAB> tag <TAB> createdAt, newest first
@@ -189,7 +196,11 @@ if [ -n "$tag" ]; then
 	[ -z "$base" ] && base=$(release_source_rev "$tag")
 	[ -z "$base" ] && base=$(first_commit_before "LiBwrt/LibWrt" "25.12-nss" "$(release_date "$tag")")
 fi
-track "LibWrt 25.12-nss (AX6600 / CS-02)" "LiBwrt/LibWrt" "25.12-nss" "$base" "release ${tag:-unknown}"
+if [ -z "$base" ]; then
+	row=$(fallback_row libwrt)
+	[ -n "$row" ] && base=$(printf '%s\n' "$row" | cut -f3)
+fi
+track "LibWrt 25.12-nss (AX6600 / CS-02)" "LiBwrt/LibWrt" "25.12-nss" "$base" "$([ -n "$tag" ] && echo "release $tag" || echo "baseline-file")"
 
 # 1b) LibWrt 线内各设备：同一条上游线，但每台设备最近一次 release 的基线不同，
 #     这里单独列出各自落后 HEAD 多少，决定谁需要重编。
@@ -201,6 +212,17 @@ libwrt_device_baselines() {
 	for dev in $LIBWRT_DEVICES; do
 		tag=$(latest_release_for "$dev")
 		if [ -z "$tag" ]; then
+			row=$(fallback_row "dev-$dev")
+			if [ -n "$row" ]; then
+				sha=$(printf '%s\n' "$row" | cut -f3)
+				cmp=$("$GH" api "repos/LiBwrt/LibWrt/compare/${sha}...25.12-nss" --jq '.ahead_by' 2>/dev/null)
+				if [ -n "$cmp" ]; then
+					printf '    %-26s %s  +%s\n' "$dev" "${sha:0:8}" "$cmp"
+				else
+					printf '    %-26s %s  ?\n' "$dev" "${sha:0:8}"
+				fi
+				continue
+			fi
 			printf '    %-26s %s\n' "$dev" "无 release"
 			continue
 		fi
@@ -216,7 +238,7 @@ libwrt_device_baselines() {
 			printf '    %-26s %s  ?\n' "$dev" "${sha:0:8}"
 		fi
 	done
-	echo "    基线来源: 各设备最近一次 release 正文的 \"Upstream: ... @ <sha>\""
+	echo "    基线来源: 最近一次 release；缺失时用 tools/upstream-baseline.tsv"
 }
 libwrt_device_baselines
 
@@ -235,7 +257,15 @@ if [ -n "$tag" ]; then
 	base=$(release_source_rev "$tag")
 	[ -z "$base" ] && base=$(first_commit_before "$repo" "$branch" "$(release_date "$tag")")
 fi
-track "AP8220 (release upstream)" "$repo" "$branch" "$base" "release ${tag:-unknown}"
+if [ -z "$base" ]; then
+	row=$(fallback_row ap8220)
+	if [ -n "$row" ]; then
+		repo=$(printf '%s\n' "$row" | cut -f1)
+		branch=$(printf '%s\n' "$row" | cut -f2)
+		base=$(printf '%s\n' "$row" | cut -f3)
+	fi
+fi
+track "AP8220 (release upstream)" "$repo" "$branch" "$base" "$([ -n "$tag" ] && echo "release $tag" || echo "baseline-file")"
 
 # 3) chasey wifi7 (BE12 Pro)
 tag=$(latest_release_for "tenda_be12_pro_immwrt")
@@ -245,7 +275,11 @@ if [ -n "$tag" ]; then
 	[ -z "$base" ] && base=$(release_source_rev "$tag")
 	[ -z "$base" ] && base=$(first_commit_before "$CHASEY_REPO" "25.12-dev-wifi7" "$(release_date "$tag")")
 fi
-track "chasey 25.12-dev-wifi7 (BE12 Pro)" "$CHASEY_REPO" "25.12-dev-wifi7" "$base" "release ${tag:-unknown}"
+if [ -z "$base" ]; then
+	row=$(fallback_row chasey-wifi7)
+	[ -n "$row" ] && base=$(printf '%s\n' "$row" | cut -f3)
+fi
+track "chasey 25.12-dev-wifi7 (BE12 Pro)" "$CHASEY_REPO" "25.12-dev-wifi7" "$base" "$([ -n "$tag" ] && echo "release $tag" || echo "baseline-file")"
 
 # 4) chasey 25.12 (MT798x build)，基线取最近一次 release 对应的 chasey commit
 rax_repo=""
@@ -273,7 +307,11 @@ if [ -n "$rax_tag" ]; then
 	# 最后按 release 日期回退
 	[ -z "$base" ] && base=$(first_commit_before "$CHASEY_REPO" "25.12" "${rax_created:0:10}")
 fi
-track "chasey 25.12 (MT798x build)" "$CHASEY_REPO" "25.12" "$base" "release ${rax_tag:-unknown} @ ${rax_repo:-unknown}"
+if [ -z "$base" ]; then
+	row=$(fallback_row chasey-25.12)
+	[ -n "$row" ] && base=$(printf '%s\n' "$row" | cut -f3)
+fi
+track "chasey 25.12 (MT798x build)" "$CHASEY_REPO" "25.12" "$base" "release ${rax_tag:-baseline-file} @ ${rax_repo:-baseline-file}"
 
 # 摘要
 echo
