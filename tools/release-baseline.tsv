@@ -32,3 +32,4 @@ kaiwater/wrt_release	26.12.02_15.02.26_jdcloud_ipq60xx_libwrt	7c3dc56aa4f3	LibWr
 kaiwater/wrt_release	26.12.02_16.04.57_aliyun_ap8220_libwrt	7c3dc56aa4f3	LibWrt 25.12-nss, kernel 6.12.118, ath11k CN ch14 regd fix
 kaiwater/wrt_release	26.12.02_16.24.27_xiaomi_ax3600_libwrt	7c3dc56aa4f3	LibWrt 25.12-nss, kernel 6.12.118, ath11k CN ch14 regd fix
 kaiwater/wrt_release	26.12.02_16.41.34_tenda_be12_pro_immwrt	dca94685cd73309b9902b1976aab4b2deccf86eb	chasey 25.12-dev-wifi7, kernel 6.12.116
+kaiwater/immortalwrt-mt798x-build	wr30u-minimal-20261202	458d2f7e9295ee3709dc4f0d5ca5fabbd4cc1863	WR30U minimal, no proxy
