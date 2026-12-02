@@ -27,3 +27,4 @@ kaiwater/wrt_release	26.11.30_17.57.47_tenda_be12_pro_xray	dca94685cd73309b9902b
 kaiwater/wrt_release	26.11.30_22.15.26_jdcloud_ipq60xx_libwrt	82007b7ec2ee6a0f1b1995b5f71bce5e791d3c95	xray+sing-box, kernel 6.12.118
 kaiwater/wrt_release	26.11.30_20.05.51_aliyun_ap8220_libwrt	54a6920bd4ac42310290de5c7fa39c590bdfdd48	xray+sing-box, kernel 6.12.118
 kaiwater/immortalwrt-mt798x-build	rax3000m-20261130	458d2f7e9295ee3709dc4f0d5ca5fabbd4cc1863	256M xray, Me new build
+kaiwater/immortalwrt-mt798x-build	rax3000me-256m-20261202	458d2f7e9295ee3709dc4f0d5ca5fabbd4cc1863	256M passwall/openclash
