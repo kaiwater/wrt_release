@@ -1,0 +1,79 @@
+--- a/drivers/net/wireless/ath/ath11k/reg.c	2026-12-02 09:49:37
++++ b/drivers/net/wireless/ath/ath11k/reg.c	2026-12-02 10:16:41
+@@ -501,6 +501,63 @@
+ 	}
+ }
+ 
++static void ath11k_reg_sanitize_regd(struct ath11k_base *ab,
++				     struct ieee80211_regdomain *regd)
++{
++	struct ieee80211_reg_rule *rule;
++	u32 start_freq, end_freq;
++	int i, n = 0;
++
++	for (i = 0; i < regd->n_reg_rules; i++) {
++		rule = &regd->reg_rules[i];
++		start_freq = rule->freq_range.start_freq_khz;
++		end_freq = rule->freq_range.end_freq_khz;
++
++		/* Firmware can hand us malformed rules; cfg80211 rejects the
++		 * whole regdomain when any single rule fails validation.
++		 */
++		if (!start_freq || end_freq <= start_freq)
++			continue;
++
++		if (rule->freq_range.max_bandwidth_khz > end_freq - start_freq)
++			rule->freq_range.max_bandwidth_khz = end_freq - start_freq;
++
++		/* Channel 14 (2484 MHz) is only permitted in Japan. Some QCA
++		 * firmware/BDF combinations report a CN regdomain that still
++		 * carries the JP-only 2474-2494 MHz rule. ACS then selects
++		 * channel 14 and fails because HE cannot be used there.
++		 *
++		 * This is a workaround for bad BDF/regdb data. The proper fix
++		 * is to correct the CN entry at the source or intersect the
++		 * firmware regdomain with the kernel country regdomain.
++		 */
++		if (!(regd->alpha2[0] == 'J' && regd->alpha2[1] == 'P') &&
++		    start_freq <= MHZ_TO_KHZ(2484) &&
++		    end_freq >= MHZ_TO_KHZ(2484)) {
++			if (start_freq >= MHZ_TO_KHZ(2474)) {
++				ath11k_dbg(ab, ATH11K_DBG_REG,
++					   "dropping channel 14 rule for %c%c\n",
++					   regd->alpha2[0], regd->alpha2[1]);
++				continue;
++			}
++
++			/* Keep channel 13 and clip the rule before channel 14. */
++			end_freq = MHZ_TO_KHZ(2482);
++			rule->freq_range.end_freq_khz = end_freq;
++			if (rule->freq_range.max_bandwidth_khz >
++			    end_freq - start_freq)
++				rule->freq_range.max_bandwidth_khz =
++					end_freq - start_freq;
++		}
++
++		if (n != i)
++			regd->reg_rules[n] = *rule;
++		n++;
++	}
++
++	regd->n_reg_rules = n;
++}
++
+ struct ieee80211_regdomain *
+ ath11k_reg_build_regd(struct ath11k_base *ab,
+ 		      struct cur_regulatory_info *reg_info,
+@@ -648,6 +705,12 @@
+ 
+ 	new_regd->n_reg_rules = i;
+ 
++	ath11k_reg_sanitize_regd(ab, new_regd);
++	if (!new_regd->n_reg_rules) {
++		kfree(new_regd);
++		new_regd = NULL;
++	}
++
+ 	return new_regd;
+ }
+ 

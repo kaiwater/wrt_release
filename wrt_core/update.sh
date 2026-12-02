@@ -99,6 +99,7 @@ stage_pre_install_source_fixes() {
     remove_something_nss_kmod
     update_affinity_script
     update_ath11k_fw
+    install_ath11k_regd_fix
     fix_ath11k_nss_stats_layout
     fix_ath11k_nss_rxrate_filter
     # fix_mkpkg_format_invalid

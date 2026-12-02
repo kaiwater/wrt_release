@@ -482,6 +482,25 @@ update_ath11k_fw() {
 }
 
 
+install_ath11k_regd_fix() {
+    local src="$BASE_PATH/patches/ath11k-regd-cn-ch14.patch"
+    local dst_dir="$BUILD_DIR/package/kernel/mac80211/patches/ath11k"
+
+    # 部分 QCA 固件自带的自管 regdomain 会在 CN 下带上 JP 的 ch14
+    # 规则（2474-2494 MHz），ACS 选中 ch14 后又会因 HE 不可用而失败。
+    # 在 ath11k 建 regd 后统一清洗：CN 等非 JP 国家剔除 ch14，
+    # 同时修掉 firmware 传来的非法规则（cfg80211 会整包拒绝）。
+    [ -f "$src" ] || return 0
+    [ -d "$dst_dir" ] || return 0
+    # 补丁按 backports 6.18.55 的 reg.c 生成；换无线栈版本时先复核再放开。
+    grep -qE '^PKG_(SOURCE_)?VERSION[[:space:]]*:?=[[:space:]]*6\.18\.55' \
+        "$BUILD_DIR/package/kernel/mac80211/Makefile" 2>/dev/null || return 0
+
+    install -Dm644 "$src" "$dst_dir/991-ath11k-regd-sanitize.patch"
+    echo "已加入 ath11k regd 清洗补丁：非 JP 国家剔除 ch14，并修正非法规则。"
+}
+
+
 change_cpuusage() {
     local luci_rpc_path="$BUILD_DIR/feeds/luci/modules/luci-base/root/usr/share/rpcd/ucode/luci"
     local qualcommax_sbin_dir="$BUILD_DIR/target/linux/qualcommax/base-files/sbin"
