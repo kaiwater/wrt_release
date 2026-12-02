@@ -61,6 +61,7 @@
 | Case | 状态 | 长期文档 |
 |---|---|---|
 | `2026-11-19-mt7996e-2g-auto-add-iface.md` | 待提交讨论 | — |
+| `2026-12-03-dnsmasq-serversfile-ujail.md` | 已修复（1 台待上线后补做） | — |
 | BSS color CCA 卡死 | 已缓解，跟踪上游 | `../bss-color-cca-stuck.md` |
 | XR1710G DFS 160MHz + 后台雷达 | 已缩小到 160MHz 宽度 | `../xr1710g-dfs-160mhz-investigation.md` |
 | WiFi 上行塌陷 | 已记录 | `../../changelogs/2026-11-18_0155_wifi-uplink-collapse.md` |
