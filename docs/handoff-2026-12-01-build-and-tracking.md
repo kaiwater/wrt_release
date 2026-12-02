@@ -194,8 +194,8 @@ RAX3000Me 256MiB 改造（本次会话完成）
   - 新 FIP + ubiformat + 手写 fit 卷
   - overlay 从约 52M 提升到 191.6M
   - 配置备份已恢复
-  - 文档：docs/rax3000me-256m-deployment.md
-          docs/rax3000me-256m-runtime-nand-handoff.md
+  - 文档：immortalwrt-mt798x-build: docs/rax3000me-256m-deployment.md
+          immortalwrt-mt798x-build: docs/rax3000me-256m-runtime-nand-handoff.md
   - 产物与回滚材料已归档 iCloud
 ```
 
@@ -373,8 +373,8 @@ gh release create <tag> <文件...> -R kaiwater/wrt_release \
 ```text
 docs/firmware-update-workflow.md              发布/升级流程
 docs/handoff-2026-12-02-agent-roles.md        「构建 + 跟踪」/「调查」角色分工与状态快照
-docs/rax3000me-256m-deployment.md             Me 256M 部署手册
-docs/rax3000me-256m-runtime-nand-handoff.md   Me 256M 排查记录
+immortalwrt-mt798x-build: docs/rax3000me-256m-deployment.md             Me 256M 部署手册
+immortalwrt-mt798x-build: docs/rax3000me-256m-runtime-nand-handoff.md   Me 256M 排查记录
 docs/bss-color-cca-stuck.md                   BSS color CCA（含安全与范围）
 docs/xr1710g-dfs-160mhz-investigation.md      XR1710G DFS 160MHz 调查
 tools/README.md                               工具职责表

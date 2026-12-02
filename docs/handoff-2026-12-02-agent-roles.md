@@ -165,7 +165,7 @@ mt7996e 2.4G 自动加接口 docs/issues/2026-11-19-mt7996e-2g-auto-add-iface.md
 | 构建流水线、七个 stage、发布规则 | `docs/handoff-2026-12-01-build-and-tracking.md` §1 |
 | 发布/刷机流程、pre-upgrade | `docs/firmware-update-workflow.md` |
 | 设备清单与无线运行态 | 交接文档 §2.8 / §2.9；真实地址在 `sensitive/site.env` |
-| RAX3000Me 256MiB 部署/排查 | `docs/rax3000me-256m-deployment.md`、`docs/rax3000me-256m-runtime-nand-handoff.md` |
+| RAX3000Me 256MiB 部署/排查 | `immortalwrt-mt798x-build: docs/rax3000me-256m-deployment.md`、`immortalwrt-mt798x-build: docs/rax3000me-256m-runtime-nand-handoff.md` |
 | 子项目构建 | 子项目仓库 `docs/lima-local-build.md`、`docs/release-process.md` |
 | BSS color CCA | `docs/bss-color-cca-stuck.md` |
 | XR1710G DFS | `docs/xr1710g-dfs-160mhz-investigation.md` |
