@@ -208,6 +208,19 @@ drivers/mtd/mtdoops.c: mtdoops_write(..., panic)
 → mtdoops 只能在「非 panic、由工作队列调度」的路径写 SPI-NOR；panic 上下文写不进去。
 除非本构建额外实现了 SPI-NOR panic write 并端到端验证，否则 A 不能作为 panic/看门狗黑匣子。
 
+### 11. P3 实机可读的复位/开机原因（2026-12-06 探测）
+
+```text
+/sys/class/watchdog/watchdog0/bootstatus = 0   // 本次正常/上电启动，无 WDIOF_CARDRESET
+bootstatus_source                              // 不存在（6.12.118 未暴露）
+dmesg                                          // 无 PON / IMEM / restart reason 打印
+/proc/device-tree、/sys                        // 未见 imem / pon / restart_reason 节点或文件
+qcom-wdt 源码                                  // probe 时读 WDT_STS bit0 → bootstatus=WDIOF_CARDRESET，且不清 bit
+```
+
+→ 本机 `RESET_INFO` 实际只有 watchdog `bootstatus` 可读，其余记 `unavailable`；
+C 必须同时持久化「上轮是否请求重启」，不能只靠 bootstatus 判因。
+
 ## 假设
 
 - H1：ramoops 记录写失败（社区 `writing error (-28)`）——部分可能，但即便如此也跨不过 DDR training。
