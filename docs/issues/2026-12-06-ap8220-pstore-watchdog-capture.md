@@ -383,12 +383,13 @@ P3 保持 `20261206 025135`；验收前不重编、不刷机。
 - [ ] RESET_INFO：bootstatus 原值/解码；IMEM/PMIC PON 记 `unavailable`（已探测）
 
 ### 自愈（米家插座）
-- [ ] 确认给 P3 供电的插座是哪只，以及它连的是主路由/另一台稳定 AP（不能是 P3 自己）
-- [ ] 确认本地 miIO 可控（IP + token + model；python-miio / miiocli），先只读
-- [ ] 健康检查：常开主机 ping/SSH P3，连续 N 次不可达才触发
-- [ ] 断电重启：off → 30–60s → on，验证恢复
-- [ ] 保护：冷却时间、最大重试、升级中禁用、dry-run、告警
-- [ ] token 只放本机敏感文件/环境变量，不进仓库
+- [x] 确认给 P3 供电的插座：`chuangmi.plug.m3`，挂在 `.152` 的 IoT 桥（地址见 `sensitive/`）
+- [x] 本地 miIO 工具：`tools/miio-plug/`，已编译并在 `.152` 验证（与 python-miio 字节一致）
+- [x] LuCI 自定义命令：`plug-info` / `plug-off` / `plug-on` / `plug-cycle`
+- [x] 自愈脚本：`/usr/bin/p3-selfheal`（TCP 检测、冷却/重试；**尚未启用 cron**）
+- [ ] 当前 token：旧 token 失效，待用米家账号重新拉取后更新 `/etc/miio-plug.conf`
+- [ ] 启用前先 `plug-info` 验证；再 `plug-cycle` 实测
+- [ ] token 只放本机 0600 配置，不进仓库
 
 ### 研究/待定
 - [ ] C 单独只能给时间边界，不能判因；是否需要在隔离条件下用串口
