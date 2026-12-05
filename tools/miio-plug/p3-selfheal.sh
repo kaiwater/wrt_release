@@ -17,6 +17,10 @@ STATE=/tmp/p3-selfheal.state
 TARGET=${TARGET:-}
 [ -n "$TARGET" ] || { echo "p3-selfheal: TARGET not set (see /etc/p3-selfheal.conf)" >&2; exit 2; }
 
+# Single-instance lock: cron can fire again while a cycle (off 45s + on retries) runs.
+exec 9>/tmp/p3-selfheal.lock
+flock -n 9 || exit 0
+
 FAILS=${FAILS:-3}           # consecutive missed checks before acting
 COOLDOWN=${COOLDOWN:-1800}  # min seconds between cycles (30 min)
 OFF_SEC=${OFF_SEC:-45}      # power-off duration; DDR training needs time

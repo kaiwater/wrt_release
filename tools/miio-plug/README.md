@@ -61,7 +61,8 @@ filtered on P3 and BusyBox `nc` to :22 is unreliable from this AP, while LuCI
 answers in ~2 ms when the box is alive.
 
 After `FAILS` consecutive failures, with cooldown/window limits, it runs
-`off`, waits `OFF_SEC`, then `on` (3 retries).
+`off`, waits `OFF_SEC`, then `on` (3 retries). A `flock` guard prevents
+overlapping cron runs during the 45s off + retries.
 
 Enable only after the plug token is confirmed:
 

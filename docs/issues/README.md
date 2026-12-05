@@ -64,6 +64,7 @@
 | `2026-12-03-dnsmasq-serversfile-ujail.md` | 已修复（3 台） | — |
 | `2026-12-03-ap8220-intermittent-offline.md` | 观察中（已更换电源适配器） | — |
 | `2026-12-06-ap8220-pstore-watchdog-capture.md` | 调查中（方案待定，留给 GPT 讨论） | — |
+| `2026-12-06-ap8220-p3-selfheal.md` | 已上线（cron 自愈） | — |
 | BSS color CCA 卡死 | 已缓解，跟踪上游 | `../bss-color-cca-stuck.md` |
 | XR1710G DFS 160MHz + 后台雷达 | 已缩小到 160MHz 宽度 | `../xr1710g-dfs-160mhz-investigation.md` |
 | WiFi 上行塌陷 | 已记录 | `../../changelogs/2026-11-18_0155_wifi-uplink-collapse.md` |
