@@ -1,11 +1,12 @@
 #!/bin/sh
 # p3-selfheal - auto power-cycle AP8220-P3 via the chuangmi plug on this AP.
 #
-# Stage only. To enable (after the plug token works):
-#   echo '* * * * * /usr/bin/p3-selfheal check' >> /etc/crontabs/root
-#   /etc/init.d/cron restart
+#   probe : read-only liveness check (no relay access)
+#   check : cron entry; probes, and after FAILS minutes cycles the plug
+#   run   : manual single cycle
 #
-# Manual:  /usr/bin/p3-selfheal run   (off, wait, on)
+# Actions go through logger -t p3-selfheal -> local syslog -> Graylog
+# (remote syslog is configured via /etc/config/system log_ip).
 set -u
 
 PLUG=/usr/bin/miio-plug
@@ -17,6 +18,8 @@ STATE=/tmp/p3-selfheal.state
 TARGET=${TARGET:-}
 [ -n "$TARGET" ] || { echo "p3-selfheal: TARGET not set (see /etc/p3-selfheal.conf)" >&2; exit 2; }
 
+log() { logger -t p3-selfheal "$*"; }
+
 alive() {
     # P3 filters ICMP; BusyBox nc to :22 is unreliable from this AP.
     # LuCI on :80 answers in ~2ms when the box is alive.
@@ -25,35 +28,34 @@ alive() {
 
 # probe: read-only; never touches the relay, never takes the cycle lock.
 if [ "${1:-check}" = "probe" ]; then
-    if alive; then logger -t p3-selfheal "probe: up"; else logger -t p3-selfheal "probe: down"; fi
+    if alive; then log "ACTION=probe status=up"; else log "ACTION=probe status=down"; fi
     exit 0
 fi
 
-# Single-instance lock: cron can fire again while a cycle (off 45s + on retries) runs.
+# Single-instance lock: cron can fire again while a cycle (off + on retries) runs.
 if ! command -v flock >/dev/null 2>&1; then
-    logger -t p3-selfheal "CRITICAL: flock missing; refusing to cycle"
+    log "ACTION=critical reason=flock_missing"
     exit 1
 fi
 exec 9>/tmp/p3-selfheal.lock
 flock -n 9 || exit 0
 
-FAILS=${FAILS:-3}           # consecutive missed checks before acting
+FAILS=${FAILS:-5}           # consecutive missed checks before acting (1/min => ~5 min)
 COOLDOWN=${COOLDOWN:-1800}  # min seconds between cycles (30 min)
-OFF_SEC=${OFF_SEC:-45}      # power-off duration; DDR training needs time
+OFF_SEC=${OFF_SEC:-45}      # base power-off duration
+OFF_STEP=${OFF_STEP:-5}     # add per consecutive cycle in the same outage
+OFF_MAX=${OFF_MAX:-90}      # cap
 MAX_RUNS=${MAX_RUNS:-3}     # max cycles per window
 WINDOW=${WINDOW:-3600}      # window seconds for MAX_RUNS
 
-log() { logger -t p3-selfheal "$*"; }
-
 load() {
-    fails=0; last=0; runs=0; window_start=0
-    # shellcheck disable=SC1090
+    fails=0; last=0; runs=0; window_start=0; attempt=0
     [ -f "$STATE" ] && . "$STATE" 2>/dev/null || true
 }
 
 save() {
-    printf 'fails=%s\nlast=%s\nruns=%s\nwindow_start=%s\n' \
-        "$fails" "$last" "$runs" "$window_start" > "$STATE"
+    printf 'fails=%s\nlast=%s\nruns=%s\nwindow_start=%s\nattempt=%s\n' \
+        "$fails" "$last" "$runs" "$window_start" "$attempt" > "$STATE"
 }
 
 case "${1:-check}" in
@@ -62,16 +64,18 @@ check)
     now=$(date +%s)
 
     if alive; then
-        [ "$fails" -ne 0 ] && log "target reachable, reset fails=$fails"
-        fails=0; save; exit 0
+        if [ "$fails" -ne 0 ] || [ "$attempt" -ne 0 ]; then
+            log "ACTION=recovered attempt=$attempt fails=$fails"
+        fi
+        fails=0; attempt=0; save; exit 0
     fi
 
     fails=$((fails + 1))
-    log "target unreachable ($fails/$FAILS)"
+    log "ACTION=offline fails=$fails/$FAILS"
     if [ "$fails" -lt "$FAILS" ]; then save; exit 0; fi
 
     if [ $((now - last)) -lt "$COOLDOWN" ]; then
-        log "cooldown active ($((now - last))s < ${COOLDOWN}s), skip"
+        log "ACTION=skip reason=cooldown elapsed=$((now - last))s"
         fails=0; save; exit 0
     fi
 
@@ -79,44 +83,55 @@ check)
         window_start=$now; runs=0
     fi
     if [ "$runs" -ge "$MAX_RUNS" ]; then
-        log "max runs ($MAX_RUNS) reached in window, skip"
+        log "ACTION=skip reason=max_runs runs=$runs"
         fails=0; save; exit 0
     fi
 
-    log "power-cycling plug (off ${OFF_SEC}s)"
-    if ! "$PLUG" -c "$CONF" off; then log "plug off failed"; fi
-    sleep "$OFF_SEC"
+    off_this=$((OFF_SEC + OFF_STEP * attempt))
+    [ "$off_this" -gt "$OFF_MAX" ] && off_this=$OFF_MAX
+    log "ACTION=power_cycle mode=auto attempt=$((attempt + 1)) off=${off_this}s fails=$fails"
+
+    if "$PLUG" -c "$CONF" off; then log "ACTION=off result=ok"; else log "ACTION=off result=fail"; fi
+    sleep "$off_this"
+
     on_ok=0
     for i in 1 2 3; do
-        if "$PLUG" -c "$CONF" on; then on_ok=1; break; fi
-        log "plug on failed (attempt $i/3)"
+        if "$PLUG" -c "$CONF" on; then on_ok=1; log "ACTION=on result=ok tries=$i"; break; fi
+        log "ACTION=on result=fail try=$i/3"
         sleep 10
     done
-    [ "$on_ok" -eq 1 ] || log "CRITICAL: plug on failed, P3 may stay off"
+    [ "$on_ok" -eq 1 ] || log "ACTION=critical reason=on_failed P3_may_stay_off"
 
     last=$now
     runs=$((runs + 1))
     fails=0
+    attempt=$((attempt + 1))
     save
     ;;
 run)
-    log "manual cycle"
+    load
+    off_this=$((OFF_SEC + OFF_STEP * attempt))
+    [ "$off_this" -gt "$OFF_MAX" ] && off_this=$OFF_MAX
+    log "ACTION=power_cycle mode=manual attempt=$((attempt + 1)) off=${off_this}s"
+
     if "$PLUG" -c "$CONF" off; then
-        sleep "$OFF_SEC"
+        log "ACTION=off result=ok"
+        sleep "$off_this"
         on_ok=0
         for i in 1 2 3; do
-            if "$PLUG" -c "$CONF" on; then on_ok=1; break; fi
-            log "plug on failed (attempt $i/3)"
+            if "$PLUG" -c "$CONF" on; then on_ok=1; log "ACTION=on result=ok tries=$i"; break; fi
+            log "ACTION=on result=fail try=$i/3"
             sleep 10
         done
-        [ "$on_ok" -eq 1 ] || { log "CRITICAL: plug on failed"; exit 1; }
+        attempt=$((attempt + 1)); save
+        [ "$on_ok" -eq 1 ] || { log "ACTION=critical reason=on_failed"; exit 1; }
     else
-        log "plug off failed"
+        log "ACTION=off result=fail"
         exit 1
     fi
     ;;
 *)
-    echo "usage: $0 check|run" >&2
+    echo "usage: $0 probe|check|run" >&2
     exit 2
     ;;
 esac

@@ -62,7 +62,11 @@ the audit fixes (persistent `pending_on` + upgrade interlock).
 
 After `FAILS` consecutive failures, with cooldown/window limits, `check` runs
 `off`, waits `OFF_SEC`, then `on` (3 retries). A `flock` guard prevents
-overlapping cron runs during the 45s off + retries.
+overlapping cron runs during the off + retries.
+
+Defaults: `FAILS=5` (~5 min at 1/min), `OFF_SEC=45` with `+5s` per repeat in the
+same outage (cap 90s), `COOLDOWN=1800`, `MAX_RUNS=3` per `WINDOW=3600`.
+Actions are logged as `ACTION=...` via `logger -t p3-selfheal` (syslog → Graylog).
 
 Enable only after the plug token is confirmed:
 
