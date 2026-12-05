@@ -71,6 +71,18 @@ echo '* * * * * /usr/bin/p3-selfheal check' >> /etc/crontabs/root
 
 Manual test: `/usr/bin/p3-selfheal run`.
 
+## Token archive (all account devices)
+
+`mijia_qr_dump.py` logs in via QR (or the saved session) and writes the whole
+cloud device list with tokens to JSON/TXT:
+
+```sh
+/tmp/miio-venv/bin/python mijia_qr_dump.py --out-dir <icloud-dir>
+```
+
+The login session is cached in `~/.config/mijia-session.json` (0600), so later
+runs skip the QR scan while the token is still valid.
+
 ## Security
 
 - The device token is a secret. Keep it only in `/etc/miio-plug.conf` (0600) or an
