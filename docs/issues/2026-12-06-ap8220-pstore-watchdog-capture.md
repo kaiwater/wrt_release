@@ -371,3 +371,25 @@ P3 保持 `20261206 025135`；验收前不重编、不刷机。
 - 现场验收补充文档：GPT 会话内 `ap8220-p3-c-acceptance.md`（私有库，未入库）
 - 本仓库相关 case：`2026-12-03-ap8220-intermittent-offline.md`（其「后续」已建议用 mtdoops，并提醒不要用 ramoops + U-Boot pstore 分支）、`2026-12-05-ap8220-ddr-hang-recovery.md`
 - 配置：`wrt_core/deconfig/fragments/pstore.config`、`wrt_core/compilecfg/aliyun_ap8220_2g_libwrt.ini`
+
+## TODO（2026-12-06）
+
+### C 落地
+- [ ] 用户态守护：run / status / dump 三模式；256 B 记录；CRC32C；seq + boot_id
+- [ ] VM 模拟 MTD 验收：空 / 写满 / 回卷 / 重启进程 / 坏 CRC / 写中断电 / 擦中断电
+- [ ] 交叉编译 aarch64，集成进 2G profile（仅 P3）
+- [ ] 刷 P3 前备份并确认
+- [ ] P3 验收：普通重启 1 次 + 短掉电 1 次，按 boot_id/seq 读回
+- [ ] RESET_INFO：bootstatus 原值/解码；IMEM/PMIC PON 记 `unavailable`（已探测）
+
+### 自愈（米家插座）
+- [ ] 确认给 P3 供电的插座是哪只，以及它连的是主路由/另一台稳定 AP（不能是 P3 自己）
+- [ ] 确认本地 miIO 可控（IP + token + model；python-miio / miiocli），先只读
+- [ ] 健康检查：常开主机 ping/SSH P3，连续 N 次不可达才触发
+- [ ] 断电重启：off → 30–60s → on，验证恢复
+- [ ] 保护：冷却时间、最大重试、升级中禁用、dry-run、告警
+- [ ] token 只放本机敏感文件/环境变量，不进仓库
+
+### 研究/待定
+- [ ] C 单独只能给时间边界，不能判因；是否需要在隔离条件下用串口
+- [ ] DDR training 是否可跳过（若可，ramoops 是否重新可行）
