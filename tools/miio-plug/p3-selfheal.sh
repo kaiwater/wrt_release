@@ -37,9 +37,9 @@ save() {
 }
 
 alive() {
-    # ICMP is filtered on P3; use TCP (HTTP 80, then SSH 22)
-    curl -s -o /dev/null --max-time 4 "http://$TARGET/" && return 0
-    nc -w 4 "$TARGET" 22 </dev/null >/dev/null 2>&1
+    # P3 filters ICMP; BusyBox nc to :22 is unreliable from this AP.
+    # LuCI on :80 answers in ~2ms when the box is alive.
+    curl -s -o /dev/null --max-time 3 --connect-timeout 2 "http://$TARGET/"
 }
 
 case "${1:-check}" in

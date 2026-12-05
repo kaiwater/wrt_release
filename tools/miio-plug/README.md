@@ -56,8 +56,9 @@ Local-only values live in `/etc/p3-selfheal.conf` (not in the repo), e.g.:
 TARGET=<p3 management ip>
 ```
 
-`p3-selfheal check` uses **TCP** (HTTP 80, then SSH 22), not ICMP: some devices
-filter ICMP, so ping would false-positive and could power-cycle a healthy device.
+`p3-selfheal check` uses **HTTP** (LuCI :80) as the liveness probe: ICMP is
+filtered on P3 and BusyBox `nc` to :22 is unreliable from this AP, while LuCI
+answers in ~2 ms when the box is alive.
 
 After `FAILS` consecutive failures, with cooldown/window limits, it runs
 `off`, waits `OFF_SEC`, then `on` (3 retries).
