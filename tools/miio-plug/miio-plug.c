@@ -249,7 +249,6 @@ static int send_cmd(int fd, struct sockaddr_in *dst, const struct cfg *c,
             hexdump("  hdr ", rbuf, 16);
             hexdump("  got ", rbuf + 16, 16);
             hexdump("  calc", rchk, 16);
-            hexdump("  token", c->token, 16);
         }
         return -1;
     }

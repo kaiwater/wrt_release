@@ -56,11 +56,11 @@ Local-only values live in `/etc/p3-selfheal.conf` (not in the repo), e.g.:
 TARGET=<p3 management ip>
 ```
 
-`p3-selfheal check` uses **HTTP** (LuCI :80) as the liveness probe: ICMP is
-filtered on P3 and BusyBox `nc` to :22 is unreliable from this AP, while LuCI
-answers in ~2 ms when the box is alive.
+`p3-selfheal probe` is read-only (HTTP LuCI :80, ~2 ms); `p3-selfheal check`
+performs the actual cycle. The current deployment runs `probe` in cron pending
+the audit fixes (persistent `pending_on` + upgrade interlock).
 
-After `FAILS` consecutive failures, with cooldown/window limits, it runs
+After `FAILS` consecutive failures, with cooldown/window limits, `check` runs
 `off`, waits `OFF_SEC`, then `on` (3 retries). A `flock` guard prevents
 overlapping cron runs during the 45s off + retries.
 
@@ -90,3 +90,4 @@ runs skip the QR scan while the token is still valid.
 - The device token is a secret. Keep it only in `/etc/miio-plug.conf` (0600) or an
   env/file outside the repository.
 - The device token is for **local** miIO only; the cloud API needs a Mi account login.
+- `miio-plug -v` no longer dumps the token on checksum failure (only got/calc).

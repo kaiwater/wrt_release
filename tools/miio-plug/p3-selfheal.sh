@@ -17,7 +17,23 @@ STATE=/tmp/p3-selfheal.state
 TARGET=${TARGET:-}
 [ -n "$TARGET" ] || { echo "p3-selfheal: TARGET not set (see /etc/p3-selfheal.conf)" >&2; exit 2; }
 
+alive() {
+    # P3 filters ICMP; BusyBox nc to :22 is unreliable from this AP.
+    # LuCI on :80 answers in ~2ms when the box is alive.
+    curl -s -o /dev/null --max-time 3 --connect-timeout 2 "http://$TARGET/"
+}
+
+# probe: read-only; never touches the relay, never takes the cycle lock.
+if [ "${1:-check}" = "probe" ]; then
+    if alive; then logger -t p3-selfheal "probe: up"; else logger -t p3-selfheal "probe: down"; fi
+    exit 0
+fi
+
 # Single-instance lock: cron can fire again while a cycle (off 45s + on retries) runs.
+if ! command -v flock >/dev/null 2>&1; then
+    logger -t p3-selfheal "CRITICAL: flock missing; refusing to cycle"
+    exit 1
+fi
 exec 9>/tmp/p3-selfheal.lock
 flock -n 9 || exit 0
 
@@ -38,12 +54,6 @@ load() {
 save() {
     printf 'fails=%s\nlast=%s\nruns=%s\nwindow_start=%s\n' \
         "$fails" "$last" "$runs" "$window_start" > "$STATE"
-}
-
-alive() {
-    # P3 filters ICMP; BusyBox nc to :22 is unreliable from this AP.
-    # LuCI on :80 answers in ~2ms when the box is alive.
-    curl -s -o /dev/null --max-time 3 --connect-timeout 2 "http://$TARGET/"
 }
 
 case "${1:-check}" in
