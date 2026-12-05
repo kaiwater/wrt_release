@@ -1,7 +1,7 @@
 # [AP8220/ipq807x] 崩溃持久化抓取：ramoops 不跨重启，改用 mtdoops？
 
 > 状态：调查中，方案待定（留给 GPT 讨论）
-> 设备：AP8220-P3（IPQ8071A，2GB DDR4 改机，4MB SPI NOR + 128MB NAND）
+> 设备：AP8220-P3（IPQ8071A，2GB DDR4 改机，4MB SPI NOR + 512 MiB NAND）
 > 版本：LibWrt 25.12-SNAPSHOT `r38385-4923bfe4d1 20261206 025135`，内核 6.12.118
 > 关联：`2026-12-03-ap8220-intermittent-offline.md`、`2026-12-05-ap8220-ddr-hang-recovery.md`
 > 脱敏：真实管理地址/MAC 只在 `sensitive/site.env`；本文用 P1/P2/P3 代称
@@ -34,7 +34,7 @@ AP8220 系列存在「无 shutdown 记录的间歇性失联 / 自动重启」，
 |---|---|
 | 设备 | AP8220-P3（2GB 改机，测试机，`2G` profile） |
 | SoC | Qualcomm IPQ8071A |
-| Flash | 4MB SPI NOR（bootloader/art/mtdoops 等） + 128MB NAND（整盘 UBI） |
+| Flash | 4MB SPI NOR（14 分区） + 512 MiB NAND（MT29F4G08，SLC，擦除块 128 KiB，整盘 UBI） |
 | 固件 | LibWrt 25.12-SNAPSHOT |
 | 内核 | 6.12.118 |
 | U-Boot | 2016.01（`bootcmd=mw 0x0102E004 0x2; bootipq`，无 `pstore check`） |
@@ -239,22 +239,22 @@ drivers/mtd/mtdoops.c: mtdoops_write(..., panic)
 
 - 启用 `CONFIG_PACKAGE_kmod-mtdoops=y`（内核 `CONFIG_MTD_OOPS=y`）。
 - 让 mtdoops 指向专用分区：`mtdoops.mtddev=mtdoops`、`dump_oops=1`。
-- 效果：oops/panic 写入 SPI NOR 上的 `mtdoops` 分区，跨重启/断电保留；只记 oops/panic，符合「不要整份 dmesg」。
+- 效果：仅「非 panic、系统继续运行」的 Oops 可写入 SPI NOR；panic 上下文因 SPI-NOR 无 `_panic_write` 写不进去。仍是 oops-only，符合「不要整份 dmesg」。
 - 读法：重启后 `mtdoops` 加载时会把上次 oops 打印到 dmesg；也可直接读 `/dev/mtd13`。
 - 局限：抓不到「无 oops 的静默看门狗复位」。
 
 ### B. watchdog pretimeout → panic（暂缓）
 
 - 启用 `CONFIG_WATCHDOG_PRETIMEOUT_GOV=y`，默认 governor 设为 `panic`。
-- 效果：`qcom_wdt` 的 1s pretimeout 触发内核 panic → mtdoops 记录现场（含 dmesg 尾巴）。
+- 效果：`qcom_wdt` 的 1s pretimeout 触发内核 panic；但 SPI-NOR 无 `_panic_write`，panic 现场落不了 NOR（除非有已隔离的串口）。
 - 风险：正常长耗时操作（如大写入）若 29s 未喂狗会主动 panic；需确认 procd 在升级/高负载时仍喂狗。
 
 ### C. flash 上的持久事件环（决策：优先）
 
-- 用专用分区 + 限速环形日志，持续写最后若干 KB 控制台输出；断电/硬复位也能保留最后几行。
-- 优点：连「无 oops 的静默看门狗」也能看到卡死前最后输出。
-- 缺点：与「只要 oops，不要整份 dmesg」诉求冲突；有 flash 磨损与实现复杂度。
-- 可考虑 `pstore_blk`（当前 `CONFIG_PSTORE_BLK` 未开）或自建小守护进程。
+- 用现有 `mtdoops` 分区（128 KiB）做 256 B 定长事件环，系统可调度时提交。
+- 断电/硬复位能保留**最后一条成功提交的事件及此前有效记录**；不是「最后几行 console」。
+- 连续逐行 console 不写 NOR；需要秒级现场输出时另用隔离串口，不作为验收前提。
+- 详细设计见下方「C 最终设计」。
 
 ## 恢复
 
@@ -264,20 +264,74 @@ drivers/mtd/mtdoops.c: mtdoops_write(..., panic)
 - 可回滚镜像：`firmware-AP8220-2G-20261205.bin`（iCloud，pstore 之前版本）。
 - P1/P2 未改动。
 
+## C 最终设计（2026-12-06 GPT 收敛）
+
+### 现场验收（只做两项）
+
+```text
+1. 普通重启一次
+2. 短掉电一次
+恢复后只从板载 NOR 按 boot_id + 全局 seq 读回
+串口 / Graylog / 人为 panic 均不参与验收
+```
+
+P3 保持 `20261206 025135`；验收前不重编、不刷机。
+
+### 记录分区与格式（按 P3 实机定稿）
+
+```text
+分区：mtd13 "mtdoops"，0x3d0000，128 KiB（0x20000），C 独占
+擦除粒度：64 KiB（0x10000）→ 2 个擦除块 × 256 槽 = 512 槽
+记录：256 B 定长；magic/版本/类型/标志 8B、seq 8B、boot_id 16B、
+      CLOCK_BOOTTIME 8B、UTC 8B、长度/保留 4B、负载 200B、CRC32C 4B
+轮转：两块写满后擦除最老整块，一次淘汰 256 条
+留存：纯 5 分钟心跳下，刚回收旧块约 21h20m，两块写满约 42h40m
+```
+
+### 启动记录与复位判因
+
+- 每次 Linux 启动先提交 `BOOT`（带构建号）。
+- 再采集硬件复位信息；驱动稍后就绪时，在同一 `boot_id` 下追加 `RESET_INFO`。
+- 优先保存 watchdog `bootstatus` 的**来源、原值、读取状态**。
+- IMEM、PMIC PON/POFF 只采集本机有明确含义的驱动快照；读不到记 `unavailable`，
+  读到零记「无肯定标志」。
+
+### qcom-wdt 的坑（6.12.118）
+
+- `qcom-wdt` 依据 `WDT_STS` bit 0 上报 `WDIOF_CARDRESET`。
+- 同一驱动也可在**软件请求重启**时主动触发 watchdog bite。
+- 所以 C 分开记录：「上轮是否请求重启」与「硬件报告了哪种复位机制」。
+- 普通重启验收拿到的原值，就是 P3 自己的第一份对照。
+
+### 失联 vs 开机：两个问题分开
+
+- 「最初失联原因」≠「最后一次开机原因」。
+- 若网络失联期间**同一 `boot_id` 仍有心跳提交**，说明那些时刻 Linux 用户态仍可运行；
+  这是比「下一轮读到 power_on」更有辨别力的板载证据。
+- 人工断电恢复后的 `power_on` 只解释恢复后的启动，不解释最初失联。
+
+### 边界（必须写进文档）
+
+- 复位原因不可读时，**C 单独只能给时间边界，不能判因**。
+- 最后一条有效记录 = 最后已知可调度时刻；新 `BOOT` = 已重新进入 Linux 的上界。
+- 5 分钟心跳间隔**不能**当成故障时间误差上限。
+
+### 串口策略
+
+- 现场默认不接普通 USB-TTL。
+- 将来若用：电气隔离、只收 AP TX、适配器 TX/VCC 悬空、记录机独立供电，
+  并避免地线旁路隔离；不作为 C 的验收前提。
+
 ## 交接（给 GPT / 构建角色）
 
 已决策：**先做 C**；A 可选（仅 Oops）；B 暂缓。
 
-### C 的最小实现方向（待细化）
-
-- 只使用现有 `mtdoops` 分区（`0x3d0000`，`0x20000`），C 独占，不同时跑 mtdoops。
-- 系统可调度时写入：每次启动的 `boot_id`、关键错误（ath11k/NSS fatal、lockup、
-  RCU stall、OOM、有线链路变化）、5 分钟心跳（带 uptime），重复事件限速。
-- 记录格式：序号 + 长度 + CRC，顺序追加；启动扫描忽略断电截断的尾记录；
-  仅在轮转时擦除下一个擦除块。
-- 验收：普通重启 + 短掉电，确认旧 `boot_id` 记录仍在、新启动另起一条；
-  不需要人为 panic，也无需改 SBL1/CDT/watchdog 时序。
-- 连续逐行 console 交给外部串口，不提高 NOR 心跳频率。
+- C 是用户态守护进程（run/status/dump 三模式，run 单实例可写，status/dump 只读），
+  由 procd 管理；不改内核、不启用 pstore_blk、不碰 SBL1/CDT/watchdog 时序。
+- 只给 P3 的 2G 构建加入该程序与启动脚本；P1/P2 不受影响。
+- 写入量/擦除验收：全 0xff 起步，前 512 条顺序写 0 次擦除；第 513 条前擦 0x00000，
+  第 769 条前擦 0x10000；重启守护、status、dump 不得新增擦除。
+- 读命令全程只读；遇到坏尾/未知格式转只读并允许导出。
 
 ### 若要重新考虑 A/B
 
@@ -285,20 +339,22 @@ drivers/mtd/mtdoops.c: mtdoops_write(..., panic)
 「受控 panic → 重启 → 从 NOR 读回带标记的 panic 日志」的端到端验证。
 在此之前，panic 落盘能力未经证实，B 没有取证收益。
 
-## 开放问题（留给 GPT）
+## 开放问题（2026-12-06 更新）
 
-1. C 的事件环放在 `mtdoops` 分区（独占）还是另划一块？4MB SPI NOR 已基本分满，
-   `priv_data1`（64 KiB）是否可借用？
-2. 记录格式与轮转：擦除块大小、CRC、断电截断尾记录的处理；
-   如何验证「一次心跳不会引发整块擦除」。
-3. 心跳 5 分钟是否足够；哪些事件必须落盘（ath11k/NSS fatal、lockup、RCU stall、OOM、链路变化）。
-4. 低写入量实现形态：内核小驱动 / 用户态守护 + `MEMERASE`+`write` / 复用 `pstore_blk`？
-5. 外部串口记录机的电平匹配与“只收”接线方案（作为 C 的补充）。
-6. （保留）DDR training 是否可跳过；若可，ramoops 是否重新可行。
+已收敛：分区（mtdoops 独占）、格式（256 B/512 槽）、擦除（64 KiB × 2）、
+验收（普通重启 + 短掉电）、串口策略（不作为前提）。剩余：
+
+1. 本机 watchdog `bootstatus` / IMEM / PMIC PON 到底能读到哪些字段？
+   需在 P3 上逐项实测并记录「来源/原值/读取状态」。
+2. qcom-wdt 在软件请求重启时触发 watchdog bite 的具体路径，是否会让普通重启
+   也报 `WDIOF_CARDRESET`；用普通重启验收的原值作对照。
+3. 用户态守护的实现与打包方式（源码、构建集成、procd 启动脚本）。
+4. （保留）DDR training 是否可跳过；若可，ramoops 是否重新可行。
 
 ## 参考
 
 - 社区：<https://forum.openwrt.org/t/get-ramoops-mtdoops-or-mtdpstore-working-on-more-devices/212316>
-- 内核源码：`fs/pstore/ram.c`、`fs/pstore/ram_core.c`、`drivers/mtd/mtdoops.c`
+- 内核源码：`fs/pstore/ram.c`、`fs/pstore/ram_core.c`、`drivers/mtd/mtdoops.c`、`drivers/watchdog/qcom-wdt.c`
+- 现场验收补充文档：GPT 会话内 `ap8220-p3-c-acceptance.md`（私有库，未入库）
 - 本仓库相关 case：`2026-12-03-ap8220-intermittent-offline.md`（其「后续」已建议用 mtdoops，并提醒不要用 ramoops + U-Boot pstore 分支）、`2026-12-05-ap8220-ddr-hang-recovery.md`
 - 配置：`wrt_core/deconfig/fragments/pstore.config`、`wrt_core/compilecfg/aliyun_ap8220_2g_libwrt.ini`
