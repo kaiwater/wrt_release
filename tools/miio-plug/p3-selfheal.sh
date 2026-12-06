@@ -12,6 +12,7 @@ set -u
 PLUG=/usr/bin/miio-plug
 CONF=/etc/miio-plug.conf
 STATE=/tmp/p3-selfheal.state
+MAINT=/tmp/p3-selfheal.maintenance
 
 # Local-only values (target IP) live here, not in the repository.
 [ -f /etc/p3-selfheal.conf ] && . /etc/p3-selfheal.conf
@@ -68,6 +69,12 @@ check)
             log "ACTION=recovered attempt=$attempt fails=$fails"
         fi
         fails=0; attempt=0; save; exit 0
+    fi
+
+    # Do not cut power during sysupgrade/flash or an explicit maintenance pause.
+    if [ -e "$MAINT" ] || ps w 2>/dev/null | grep -qE "[s]ysupgrade|[u]biformat"; then
+        log "ACTION=skip reason=maintenance"
+        fails=0; save; exit 0
     fi
 
     fails=$((fails + 1))
@@ -130,8 +137,16 @@ run)
         exit 1
     fi
     ;;
+pause)
+    touch "$MAINT"
+    log "ACTION=maintenance mode=on"
+    ;;
+resume)
+    rm -f "$MAINT"
+    log "ACTION=maintenance mode=off"
+    ;;
 *)
-    echo "usage: $0 probe|check|run" >&2
+    echo "usage: $0 probe|check|run|pause|resume" >&2
     exit 2
     ;;
 esac

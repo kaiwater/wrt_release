@@ -68,6 +68,10 @@ Defaults: `FAILS=5` (~5 min at 1/min), `OFF_SEC=45` with `+5s` per repeat in the
 same outage (cap 90s), `COOLDOWN=1800`, `MAX_RUNS=3` per `WINDOW=3600`.
 Actions are logged as `ACTION=...` via `logger -t p3-selfheal` (syslog → Graylog).
 
+Before `sysupgrade`, run `p3-selfheal pause` (and `resume` afterwards); `check`
+also skips while a `sysupgrade`/`ubiformat` process is visible. This is a
+best-effort interlock, not a substitute for pausing.
+
 Enable only after the plug token is confirmed:
 
 ```sh
