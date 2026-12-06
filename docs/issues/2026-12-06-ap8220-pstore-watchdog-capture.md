@@ -1,10 +1,21 @@
 # [AP8220/ipq807x] 崩溃持久化抓取：ramoops 不跨重启，改用 mtdoops？
 
-> 状态：调查中，方案待定（留给 GPT 讨论）
+> 状态：已放弃（2026-12-06；ramoops 不跨 DDR 重训，需 QSDK/bootloader 配合，代价过高）
 > 设备：AP8220-P3（IPQ8071A，2GB DDR4 改机，4MB SPI NOR + 512 MiB NAND）
 > 版本：LibWrt 25.12-SNAPSHOT `r38385-4923bfe4d1 20261206 025135`，内核 6.12.118
 > 关联：`2026-12-03-ap8220-intermittent-offline.md`、`2026-12-05-ap8220-ddr-hang-recovery.md`
 > 脱敏：真实管理地址/MAC 只在 `sensitive/site.env`；本文用 P1/P2/P3 代称
+
+## 最终结论：放弃（2026-12-06）
+
+- 受控 panic 后 `/sys/fs/pstore` 为空；AP8220 每次复位都会跑 SBL1/DDR training，
+  把 `0x51100000` 的保留 RAM 清掉。
+- 要让 ramoops 活下来，必须让 PBL/SBL1/U-Boot 不清/不重训该区域（或搬走），
+  这需要 QSDK/厂商 bootloader；stock U-Boot 做不到。
+- 因此它不是 MTK 那种开箱即用方案。决定**放弃崩溃持久化抓取**，只保留：
+  - 米家插座自愈（恢复）；
+  - Graylog 里的自愈动作日志。
+- 已从 2G profile 移除 `pstore`；P3 上已卸载 pstore/ramoops；`mtdoops` 分区未使用。
 
 ## 决策摘要（2026-12-06，GPT 讨论后更新）
 
@@ -70,7 +81,7 @@ ramoops_region: ramoops@51100000 {
 
 ### 3. 本次改动：只给 2G profile 加 pstore
 
-新增 `wrt_core/deconfig/fragments/pstore.config`：
+新增 `wrt_core/deconfig/fragments/pstore.config`（已于 2026-12-06 移除）：
 
 ```text
 CONFIG_PACKAGE_kmod-pstore=y
@@ -370,27 +381,21 @@ P3 保持 `20261206 025135`；验收前不重编、不刷机。
 - 内核源码：`fs/pstore/ram.c`、`fs/pstore/ram_core.c`、`drivers/mtd/mtdoops.c`、`drivers/watchdog/qcom-wdt.c`
 - 现场验收补充文档：GPT 会话内 `ap8220-p3-c-acceptance.md`（私有库，未入库）
 - 本仓库相关 case：`2026-12-03-ap8220-intermittent-offline.md`（其「后续」已建议用 mtdoops，并提醒不要用 ramoops + U-Boot pstore 分支）、`2026-12-05-ap8220-ddr-hang-recovery.md`
-- 配置：`wrt_core/deconfig/fragments/pstore.config`、`wrt_core/compilecfg/aliyun_ap8220_2g_libwrt.ini`
+- 配置：`wrt_core/compilecfg/aliyun_ap8220_2g_libwrt.ini`（`pstore` 片段已于 2026-12-06 移除）
 
-## TODO（2026-12-06）
+## TODO（2026-12-06，收尾）
 
-### C 落地
-- [ ] 用户态守护：run / status / dump 三模式；256 B 记录；CRC32C；seq + boot_id
-- [ ] VM 模拟 MTD 验收：空 / 写满 / 回卷 / 重启进程 / 坏 CRC / 写中断电 / 擦中断电
-- [ ] 交叉编译 aarch64，集成进 2G profile（仅 P3）
-- [ ] 刷 P3 前备份并确认
-- [ ] P3 验收：普通重启 1 次 + 短掉电 1 次，按 boot_id/seq 读回
-- [ ] RESET_INFO：bootstatus 原值/解码；IMEM/PMIC PON 记 `unavailable`（已探测）
+### 崩溃持久化抓取（已放弃）
+- [x] 结论：ramoops 不跨 DDR 重训；需 QSDK/bootloader，代价过高
+- [x] 从 2G profile 移除 `pstore`
+- [x] P3 卸载 pstore/ramoops，移除 `/etc/modules.d/30-*`
+- [x] `mtdoops` 分区保持未使用（不写 flash）
 
-### 自愈（米家插座）
-- [x] 确认给 P3 供电的插座：`chuangmi.plug.m3`，挂在 `.152` 的 IoT 桥（地址见 `sensitive/`）
-- [x] 本地 miIO 工具：`tools/miio-plug/`，已编译并在 `.152` 验证（与 python-miio 字节一致）
-- [x] LuCI 自定义命令：`plug-info` / `plug-off` / `plug-on` / `plug-cycle`
-- [x] 自愈脚本：`/usr/bin/p3-selfheal`（TCP 检测、冷却/重试；**尚未启用 cron**）
-- [ ] 当前 token：旧 token 失效，待用米家账号重新拉取后更新 `/etc/miio-plug.conf`
-- [ ] 启用前先 `plug-info` 验证；再 `plug-cycle` 实测
-- [ ] token 只放本机 0600 配置，不进仓库
+### 自愈（米家插座，已上线）
+- [x] 插座定位 / 本地 miIO 工具 / LuCI 命令
+- [x] 当前 token 已更新到 `/etc/miio-plug.conf`（0600）
+- [x] cron `check` 已启用；`pause`/`resume`、`pending_on`、`get=on` 已验收
+- [x] token 只放本机 0600 配置，不进仓库
 
 ### 研究/待定
-- [ ] C 单独只能给时间边界，不能判因；是否需要在隔离条件下用串口
-- [ ] DDR training 是否可跳过（若可，ramoops 是否重新可行）
+- [x] DDR training 不可跳过（stock U-Boot），不再继续
