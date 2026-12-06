@@ -38,3 +38,4 @@ kaiwater/wrt_release	26.12.06_20.49.26_aliyun_ap8220_2g_libwrt	4923bfe4d1a6	LibW
 kaiwater/wrt_release	26.12.06_21.02.03_jdcloud_ipq60xx_libwrt	4923bfe4d1a6	LibWrt 25.12-nss, kernel 6.12.118, AX6600 PassWall+OpenClash
 kaiwater/immortalwrt-mt798x-build	rax3000m-20261206	573c5cd287b2a27308f187903c288f0292b81946	6.12.118; RAX3000M 128M no passwall, 256M, Me
 kaiwater/immortalwrt-mt798x-build	wr30u-minimal-20261206	573c5cd287b2a27308f187903c288f0292b81946	6.12.118; stock verified, ubootmod image only
+kaiwater/wrt_release	26.12.07_00.14.45_xiaomi_ax3600_libwrt	4923bfe4d1a6	LibWrt 25.12-nss, kernel 6.12.118, AX3600 NSS 512M, dnsmasq CVE fixes
