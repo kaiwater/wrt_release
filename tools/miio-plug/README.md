@@ -68,9 +68,12 @@ Defaults: `FAILS=5` (~5 min at 1/min), `OFF_SEC=45` with `+5s` per repeat in the
 same outage (cap 90s), `COOLDOWN=1800`, `MAX_RUNS=3` per `WINDOW=3600`.
 Actions are logged as `ACTION=...` via `logger -t p3-selfheal` (syslog → Graylog).
 
-Before `sysupgrade`, run `p3-selfheal pause` (and `resume` afterwards); `check`
-also skips while a `sysupgrade`/`ubiformat` process is visible. This is a
-best-effort interlock, not a substitute for pausing.
+Before `sysupgrade`, run `p3-selfheal pause` (and `resume` afterwards). `pause`
+now waits for the cycle lock, confirms the relay is on, and persists/readbacks
+the maintenance flag; it exits non-zero if it cannot guarantee that. `run` also
+honors the flag. Any `off` persists `pending_on` and is cleared only by `get=on`;
+on controller reboot, check/run complete `on` first and never send a new `off`.
+The `ps` sysupgrade check remains best-effort; `pause` is the authoritative interlock.
 
 Enable only after the plug token is confirmed:
 

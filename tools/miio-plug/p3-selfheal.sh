@@ -1,18 +1,24 @@
 #!/bin/sh
 # p3-selfheal - auto power-cycle AP8220-P3 via the chuangmi plug on this AP.
 #
-#   probe : read-only liveness check (no relay access)
-#   check : cron entry; probes, and after FAILS minutes cycles the plug
-#   run   : manual single cycle
+#   probe : read-only liveness check (no relay access, no lock)
+#   check : cron entry; probes and cycles after FAILS minutes
+#   run   : manual cycle (respects maintenance / pending_on)
+#   pause : acquire the lock (wait), ensure relay on, persist maintenance flag
+#   resume: clear the maintenance flag
 #
-# Actions go through logger -t p3-selfheal -> local syslog -> Graylog
-# (remote syslog is configured via /etc/config/system log_ip).
+# Safety guarantees:
+#   - pending_on is persisted in /etc BEFORE any off, and cleared only after get=on.
+#   - check/run recover pending_on first and never send a new off while it is set.
+#   - pause returns 0 only after it owns the lock, the relay is on, and the flag readback works.
 set -u
 
-PLUG=/usr/bin/miio-plug
-CONF=/etc/miio-plug.conf
-STATE=/tmp/p3-selfheal.state
-MAINT=/tmp/p3-selfheal.maintenance
+PLUG=${PLUG:-/usr/bin/miio-plug}
+CONF=${CONF:-/etc/miio-plug.conf}
+PSTATE=${PSTATE:-/etc/p3-selfheal.state}
+FTMP=${FTMP:-/tmp/p3-selfheal.fails}
+MAINT=${MAINT:-/etc/p3-selfheal.maintenance}
+LOCK=${LOCK:-/tmp/p3-selfheal.lock}
 
 # Local-only values (target IP) live here, not in the repository.
 [ -f /etc/p3-selfheal.conf ] && . /etc/p3-selfheal.conf
@@ -23,67 +29,154 @@ log() { logger -t p3-selfheal "$*"; }
 
 alive() {
     # P3 filters ICMP; BusyBox nc to :22 is unreliable from this AP.
-    # LuCI on :80 answers in ~2ms when the box is alive.
     curl -s -o /dev/null --max-time 3 --connect-timeout 2 "http://$TARGET/"
 }
 
-# probe: read-only; never touches the relay, never takes the cycle lock.
+# ---- persistent state: whitelist parse, atomic write (same filesystem) ----
+load_pstate() {
+    pending_on=0; last=0; runs=0; window_start=0; attempt=0
+    [ -f "$PSTATE" ] || return 0
+    while IFS='=' read -r k v; do
+        case "$k" in
+            pending_on) pending_on=$v ;;
+            last) last=$v ;;
+            runs) runs=$v ;;
+            window_start) window_start=$v ;;
+            attempt) attempt=$v ;;
+        esac
+    done < "$PSTATE"
+}
+
+save_pstate() {
+    _tmp="$PSTATE.tmp"
+    printf 'pending_on=%s\nlast=%s\nruns=%s\nwindow_start=%s\nattempt=%s\n' \
+        "$pending_on" "$last" "$runs" "$window_start" "$attempt" > "$_tmp" || return 1
+    sync
+    mv "$_tmp" "$PSTATE" || return 1
+    return 0
+}
+
+load_fails() {
+    fails=0
+    [ -f "$FTMP" ] || return 0
+    IFS='=' read -r k v < "$FTMP" 2>/dev/null || true
+    [ "${k:-}" = "fails" ] && fails=${v:-0}
+}
+
+save_fails() { printf 'fails=%s\n' "$fails" > "$FTMP" 2>/dev/null || true; }
+
+# ---- relay helpers ----
+plug_get() {
+    out=$("$PLUG" -c "$CONF" get 2>/dev/null) || return 2
+    printf '%s\n' "$out"
+    case "$out" in
+        *'"result":["on"]'*) return 0 ;;
+        *'"result":["off"]'*) return 1 ;;
+        *) return 2 ;;
+    esac
+}
+
+plug_on_verify() {
+    i=0
+    while [ "$i" -lt 3 ]; do
+        i=$((i + 1))
+        "$PLUG" -c "$CONF" on >/dev/null 2>&1 || true
+        sleep 2
+        if plug_get >/dev/null 2>&1; then
+            log "ACTION=on result=ok tries=$i"
+            return 0
+        fi
+        log "ACTION=on result=fail try=$i/3"
+        sleep 8
+    done
+    return 1
+}
+
+plug_off() {
+    if "$PLUG" -c "$CONF" off >/dev/null 2>&1; then
+        log "ACTION=off result=ok"
+    else
+        log "ACTION=off result=unknown"
+    fi
+    return 0
+}
+
+off_seconds() {
+    s=$((OFF_SEC + OFF_STEP * attempt))
+    [ "$s" -gt "$OFF_MAX" ] && s=$OFF_MAX
+    echo "$s"
+}
+
+# ---- lock helpers (BusyBox flock: no -w, use a bounded -n loop) ----
+lock_nowait() { exec 9>"$LOCK" 2>/dev/null || return 1; flock -n 9; }
+
+lock_wait() {
+    exec 9>"$LOCK" 2>/dev/null || return 1
+    i=0
+    while [ "$i" -lt 120 ]; do
+        flock -n 9 && return 0
+        i=$((i + 1)); sleep 1
+    done
+    return 1
+}
+
+FAILS=${FAILS:-5}
+COOLDOWN=${COOLDOWN:-1800}
+OFF_SEC=${OFF_SEC:-45}
+OFF_STEP=${OFF_STEP:-5}
+OFF_MAX=${OFF_MAX:-90}
+MAX_RUNS=${MAX_RUNS:-3}
+WINDOW=${WINDOW:-3600}
+
+# probe: read-only; never locks or touches the relay
 if [ "${1:-check}" = "probe" ]; then
     if alive; then log "ACTION=probe status=up"; else log "ACTION=probe status=down"; fi
     exit 0
 fi
 
-# Single-instance lock: cron can fire again while a cycle (off + on retries) runs.
-if ! command -v flock >/dev/null 2>&1; then
-    log "ACTION=critical reason=flock_missing"
-    exit 1
-fi
-exec 9>/tmp/p3-selfheal.lock
-flock -n 9 || exit 0
-
-FAILS=${FAILS:-5}           # consecutive missed checks before acting (1/min => ~5 min)
-COOLDOWN=${COOLDOWN:-1800}  # min seconds between cycles (30 min)
-OFF_SEC=${OFF_SEC:-45}      # base power-off duration
-OFF_STEP=${OFF_STEP:-5}     # add per consecutive cycle in the same outage
-OFF_MAX=${OFF_MAX:-90}      # cap
-MAX_RUNS=${MAX_RUNS:-3}     # max cycles per window
-WINDOW=${WINDOW:-3600}      # window seconds for MAX_RUNS
-
-load() {
-    fails=0; last=0; runs=0; window_start=0; attempt=0
-    [ -f "$STATE" ] && . "$STATE" 2>/dev/null || true
-}
-
-save() {
-    printf 'fails=%s\nlast=%s\nruns=%s\nwindow_start=%s\nattempt=%s\n' \
-        "$fails" "$last" "$runs" "$window_start" "$attempt" > "$STATE"
-}
-
 case "${1:-check}" in
 check)
-    load
+    lock_nowait || exit 0
+    load_pstate
+    load_fails
     now=$(date +%s)
+
+    # Any outstanding off must be completed before anything else. Never off here.
+    if [ "$pending_on" = "1" ]; then
+        log "ACTION=pending_on recovery_start"
+        if plug_on_verify; then
+            pending_on=0; attempt=0; save_pstate
+            log "ACTION=recovered source=pending_on"
+            exit 0
+        fi
+        log "ACTION=critical reason=pending_on_on_failed"
+        exit 1
+    fi
 
     if alive; then
         if [ "$fails" -ne 0 ] || [ "$attempt" -ne 0 ]; then
             log "ACTION=recovered attempt=$attempt fails=$fails"
+            fails=0; attempt=0
+            save_fails; save_pstate
         fi
-        fails=0; attempt=0; save; exit 0
+        exit 0
     fi
 
-    # Do not cut power during sysupgrade/flash or an explicit maintenance pause.
     if [ -e "$MAINT" ] || ps w 2>/dev/null | grep -qE "[s]ysupgrade|[u]biformat"; then
         log "ACTION=skip reason=maintenance"
-        fails=0; save; exit 0
+        fails=0; save_fails
+        exit 0
     fi
 
     fails=$((fails + 1))
+    save_fails
     log "ACTION=offline fails=$fails/$FAILS"
-    if [ "$fails" -lt "$FAILS" ]; then save; exit 0; fi
+    [ "$fails" -lt "$FAILS" ] && exit 0
 
     if [ $((now - last)) -lt "$COOLDOWN" ]; then
         log "ACTION=skip reason=cooldown elapsed=$((now - last))s"
-        fails=0; save; exit 0
+        fails=0; save_fails
+        exit 0
     fi
 
     if [ "$window_start" -eq 0 ] || [ $((now - window_start)) -ge "$WINDOW" ]; then
@@ -91,59 +184,82 @@ check)
     fi
     if [ "$runs" -ge "$MAX_RUNS" ]; then
         log "ACTION=skip reason=max_runs runs=$runs"
-        fails=0; save; exit 0
+        fails=0; save_fails
+        exit 0
     fi
 
-    off_this=$((OFF_SEC + OFF_STEP * attempt))
-    [ "$off_this" -gt "$OFF_MAX" ] && off_this=$OFF_MAX
-    log "ACTION=power_cycle mode=auto attempt=$((attempt + 1)) off=${off_this}s fails=$fails"
-
-    if "$PLUG" -c "$CONF" off; then log "ACTION=off result=ok"; else log "ACTION=off result=fail"; fi
-    sleep "$off_this"
-
-    on_ok=0
-    for i in 1 2 3; do
-        if "$PLUG" -c "$CONF" on; then on_ok=1; log "ACTION=on result=ok tries=$i"; break; fi
-        log "ACTION=on result=fail try=$i/3"
-        sleep 10
-    done
-    [ "$on_ok" -eq 1 ] || log "ACTION=critical reason=on_failed P3_may_stay_off"
-
-    last=$now
-    runs=$((runs + 1))
-    fails=0
-    attempt=$((attempt + 1))
-    save
-    ;;
-run)
-    load
-    off_this=$((OFF_SEC + OFF_STEP * attempt))
-    [ "$off_this" -gt "$OFF_MAX" ] && off_this=$OFF_MAX
-    log "ACTION=power_cycle mode=manual attempt=$((attempt + 1)) off=${off_this}s"
-
-    if "$PLUG" -c "$CONF" off; then
-        log "ACTION=off result=ok"
-        sleep "$off_this"
-        on_ok=0
-        for i in 1 2 3; do
-            if "$PLUG" -c "$CONF" on; then on_ok=1; log "ACTION=on result=ok tries=$i"; break; fi
-            log "ACTION=on result=fail try=$i/3"
-            sleep 10
-        done
-        attempt=$((attempt + 1)); save
-        [ "$on_ok" -eq 1 ] || { log "ACTION=critical reason=on_failed"; exit 1; }
-    else
-        log "ACTION=off result=fail"
+    off_this=$(off_seconds)
+    pending_on=1
+    if ! save_pstate; then
+        pending_on=0
+        log "ACTION=critical reason=pending_on_persist_failed abort_off"
         exit 1
     fi
+    log "ACTION=power_cycle mode=auto attempt=$((attempt + 1)) off=${off_this}s fails=$fails"
+
+    plug_off
+    sleep "$off_this"
+    if ! plug_on_verify; then
+        log "ACTION=critical reason=on_failed P3_may_stay_off"
+        exit 1
+    fi
+    pending_on=0
+    last=$now; runs=$((runs + 1)); fails=0; attempt=$((attempt + 1))
+    save_fails; save_pstate
+    ;;
+run)
+    lock_wait || { log "ACTION=error reason=lock_timeout mode=run"; exit 1; }
+    load_pstate
+    if [ -e "$MAINT" ]; then
+        log "ACTION=skip reason=maintenance mode=run"
+        exit 1
+    fi
+    if [ "$pending_on" = "1" ]; then
+        log "ACTION=pending_on recovery_start mode=run"
+        if plug_on_verify; then
+            pending_on=0; attempt=0; save_pstate
+            log "ACTION=recovered source=pending_on"
+            exit 0
+        fi
+        log "ACTION=critical reason=pending_on_on_failed"
+        exit 1
+    fi
+
+    off_this=$(off_seconds)
+    pending_on=1
+    if ! save_pstate; then
+        pending_on=0
+        log "ACTION=critical reason=pending_on_persist_failed abort_off"
+        exit 1
+    fi
+    log "ACTION=power_cycle mode=manual attempt=$((attempt + 1)) off=${off_this}s"
+
+    plug_off
+    sleep "$off_this"
+    if ! plug_on_verify; then
+        log "ACTION=critical reason=on_failed"
+        exit 1
+    fi
+    pending_on=0; attempt=$((attempt + 1))
+    save_pstate
     ;;
 pause)
-    touch "$MAINT"
-    log "ACTION=maintenance mode=on"
+    lock_wait || { log "ACTION=error reason=lock_timeout mode=pause"; exit 1; }
+    if ! plug_get >/dev/null 2>&1; then
+        log "ACTION=maintenance relay_not_on; turning_on"
+        plug_on_verify || { log "ACTION=critical reason=pause_on_failed"; exit 1; }
+    fi
+    : > "$MAINT" || { log "ACTION=critical reason=maintenance_write_failed"; exit 1; }
+    sync
+    [ -f "$MAINT" ] || { log "ACTION=critical reason=maintenance_readback_failed"; exit 1; }
+    log "ACTION=maintenance mode=on result=ok"
+    exit 0
     ;;
 resume)
+    lock_wait || { log "ACTION=error reason=lock_timeout mode=resume"; exit 1; }
     rm -f "$MAINT"
-    log "ACTION=maintenance mode=off"
+    log "ACTION=maintenance mode=off result=ok"
+    exit 0
     ;;
 *)
     echo "usage: $0 probe|check|run|pause|resume" >&2

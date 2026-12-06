@@ -382,5 +382,6 @@ int main(int argc, char **argv)
 
     if (do_cmd(fd, &dst, &c, method, params, out, sizeof(out)) != 0) return 1;
     printf("%s\n", out);
+    if (strstr(out, "\"error\"")) return 1;
     return 0;
 }
