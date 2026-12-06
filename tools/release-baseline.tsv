@@ -36,3 +36,5 @@ kaiwater/immortalwrt-mt798x-build	wr30u-minimal-20261202	458d2f7e9295ee3709dc4f0
 kaiwater/wrt_release	26.12.06_19.43.53_aliyun_ap8220_libwrt	4923bfe4d1a6	LibWrt 25.12-nss, kernel 6.12.118, AP8220 1G 512M profile, dnsmasq CVE fixes
 kaiwater/wrt_release	26.12.06_20.49.26_aliyun_ap8220_2g_libwrt	4923bfe4d1a6	LibWrt 25.12-nss, kernel 6.12.118, AP8220 2G/512MiB NAND, PassWall+OpenClash
 kaiwater/wrt_release	26.12.06_21.02.03_jdcloud_ipq60xx_libwrt	4923bfe4d1a6	LibWrt 25.12-nss, kernel 6.12.118, AX6600 PassWall+OpenClash
+kaiwater/immortalwrt-mt798x-build	rax3000m-20261206	573c5cd287b2a27308f187903c288f0292b81946	6.12.118; RAX3000M 128M no passwall, 256M, Me
+kaiwater/immortalwrt-mt798x-build	wr30u-minimal-20261206	573c5cd287b2a27308f187903c288f0292b81946	6.12.118; stock verified, ubootmod image only
