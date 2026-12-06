@@ -92,13 +92,23 @@ plug_on_verify() {
     return 1
 }
 
-plug_off() {
-    if "$PLUG" -c "$CONF" off >/dev/null 2>&1; then
-        log "ACTION=off result=ok"
-    else
-        log "ACTION=off result=unknown"
-    fi
-    return 0
+plug_off_verify() {
+    i=0
+    while [ "$i" -lt 3 ]; do
+        i=$((i + 1))
+        "$PLUG" -c "$CONF" off >/dev/null 2>&1 || true
+        sleep 3
+        plug_get >/dev/null 2>&1
+        rc=$?
+        if [ "$rc" -eq 1 ]; then
+            log "ACTION=off result=off tries=$i"
+            return 0
+        fi
+        log "ACTION=off result=not_off try=$i/3"
+        sleep 2
+    done
+    log "ACTION=off result=unconfirmed continuing_to_on"
+    return 1
 }
 
 off_seconds() {
@@ -197,7 +207,7 @@ check)
     fi
     log "ACTION=power_cycle mode=auto attempt=$((attempt + 1)) off=${off_this}s fails=$fails"
 
-    plug_off
+    plug_off_verify || true
     sleep "$off_this"
     if ! plug_on_verify; then
         log "ACTION=critical reason=on_failed P3_may_stay_off"
@@ -234,7 +244,7 @@ run)
     fi
     log "ACTION=power_cycle mode=manual attempt=$((attempt + 1)) off=${off_this}s"
 
-    plug_off
+    plug_off_verify || true
     sleep "$off_this"
     if ! plug_on_verify; then
         log "ACTION=critical reason=on_failed"
