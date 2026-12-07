@@ -60,7 +60,7 @@ aarch64 上该选项默认 `y` 并 `select` smartdns，所以第一次重编后 
 
 ## 验证
 
-四个 profile 重编，全部 `rc=0`：
+五个 profile 重编，全部 `rc=0`：
 
 | profile | build id | manifest 中 smartdns |
 | --- | --- | --- |
@@ -68,6 +68,18 @@ aarch64 上该选项默认 `y` 并 `select` smartdns，所以第一次重编后 
 | aliyun_ap8220_2g_libwrt（P3） | `26.12.07_19.17.57_aliyun_ap8220_2g_libwrt` | 0 |
 | jdcloud_ipq60xx_libwrt（AX6600） | `26.12.07_19.28.01_jdcloud_ipq60xx_libwrt` | 0 |
 | xiaomi_ax3600_libwrt | `26.12.07_19.45.46_xiaomi_ax3600_libwrt` | 0 |
+| tenda_be12_pro_immwrt | `26.12.07_18.36.28_tenda_be12_pro_immwrt`（GHA run `47800313042`） | 0 |
+
+BE12 是首个修复目标，用 GitHub Actions 冷编验证（约 2h06m）；manifest
+共 435 个包，smartdns / luci-app-smartdns / luci-i18n-smartdns-zh-cn
+均为 0，主链路 `luci-app-passwall 26.12.1-r1`、`chinadns-ng
+2025.08.09-r1`、`dnsmasq-full 2.93-r2`、`sing-box 1.15.0_alpha17-r1`
+仍在。
+
+> 本地 VM 是 arm64 主机，编译 BE12 会在 `golang [host]` 处失败：
+> `go-bootstrap cannot be installed on linux/arm64`。这是主机架构限制，
+> 与本次删包无关；BE12 及需要 golang host 的 profile 用 GHA（x86_64）
+> 构建。
 
 - manifest 中无 `smartdns` / `luci-app-smartdns` / `luci-i18n-smartdns-zh-cn`
 - 构建日志中 `feeds/packages/net/smartdns` 的 download / compile 次数均为 0
