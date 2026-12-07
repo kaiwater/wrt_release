@@ -100,8 +100,13 @@ Chrome 加载 94,908 B 的 `mtwifi` 页，`#view` 渲染出 `cbi-wireless`，信
 - Chrome 加载 94,908 B 的 `mtwifi` 页，`#view` 渲染 `cbi-wireless`，信道/beacon/加密字段可见。
 - Safari 同样正常。
 
+## 截图
+
+![问题现象](assets/2026-12-07-mtwifi-wireless-page-before.png)
+
+问题现象：工作频率只有监管提示，没有信道/beacon；接口配置的加密等字段空白。修复后为 `cbi-wireless` 表格 + 信道/beacon/加密字段。
+
 ## 交接
 
 - `wrt-build/scripts/stamp-version.sh` 增加 `99-luci-version-commit` uci-defaults：从 `/etc/wrt_release` 的 `SOURCE_REV` 追加到 `header.ut` / Argon `head.ut` 的 `luci.js?v=`，首次启动生效。
 - 刷机验收增加检查：`wireless.js` 应为 94.9KB（`mtwifi` 页），不是 86.7KB；`luci.js?v=` 应带构建 commit。
-- 截图：问题现象见 PR 描述/附件；修复后为 `cbi-wireless` 表格 + 信道/beacon/加密字段。
