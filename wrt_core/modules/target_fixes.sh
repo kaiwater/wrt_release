@@ -750,18 +750,25 @@ update_dnsmasq_conf() {
 fix_config_generate_board_json() {
     # 上游 82_config_generate 用 [ -f /etc/board.json ] 判断，0 字节文件也会
     # 被当成有效并跳过重建；同时它先写 /tmp 再跨文件系统 mv，断电时会留下
-    # 0 字节的 /etc/board.json。改成 -s 判断并让 board_detect 在同文件系统内
-    # 用临时文件原子替换。
-    local file="$BUILD_DIR/package/base-files/files/lib/preinit/82_config_generate"
+    # 0 字节的 /etc/board.json。补丁改为 -s 判断，并让 board_detect 在同
+    # 文件系统内原子替换。
+    local patch_file="$BASE_PATH/patches/base-files-board-json-empty.patch"
+    local target="$BUILD_DIR/package/base-files/files/lib/preinit/82_config_generate"
 
-    [ -f "$file" ] || return 0
-    grep -q '\[ -f /etc/board.json \]' "$file" || return 0
-
-    sed -i 's#\[ -f /etc/board.json \] ||#[ -s /etc/board.json ] ||#' "$file"
-    sed -i 's#/bin/board_detect /tmp/board.json#/bin/board_detect /etc/board.json#' "$file"
-    sed -i '/mv \/tmp\/board.json \/etc\/board.json/d' "$file"
-    sed -i 's#/bin/config_generate > /dev/null#/bin/config_generate > /dev/null; sync#' "$file"
-    echo "已修正 82_config_generate 的 board.json 0 字节问题。"
+    [ -f "$target" ] || return 0
+    # 同一 build 目录连续构建多个 profile 时，补丁已应用则跳过。
+    if grep -q '\[ -s /etc/board.json \]' "$target"; then
+        return 0
+    fi
+    if [ ! -f "$patch_file" ]; then
+        echo "错误：未找到 base-files board.json 补丁：$patch_file" >&2
+        return 1
+    fi
+    if ! patch --batch --fuzz=0 -p1 -d "$BUILD_DIR" < "$patch_file" >/dev/null; then
+        echo "错误：应用 base-files board.json 补丁失败" >&2
+        return 1
+    fi
+    echo "已应用 base-files board.json 补丁。"
 }
 
 

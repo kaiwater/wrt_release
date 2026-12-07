@@ -52,12 +52,18 @@ P3（AP8220 2G）在 22:12 左右再次出现 `/etc/board.json` 为 0 字节：
 
 ## 构建侧
 
+- 新增外挂补丁 `wrt_core/patches/base-files-board-json-empty.patch`
+  - 目标：`package/base-files/files/lib/preinit/82_config_generate`
+  - 用 `[ -s /etc/board.json ]` 替代 `[ -f ... ]`
+  - 改为 `board_detect /etc/board.json`（同文件系统临时文件）
+  - `config_generate` 后加 `sync`
 - `wrt_core/modules/target_fixes.sh`
-  - 新增 `fix_config_generate_board_json()`
+  - `fix_config_generate_board_json()` 用 `patch -p1` 应用上述补丁
+  - 已应用时跳过，适配同一 build 目录连续构建多个 profile
 - `wrt_core/update.sh`
   - 在 `update_dnsmasq_conf` 之后调用
 
-函数带幂等保护：只有仍存在 `[ -f /etc/board.json ]` 时才修改。
+补丁已在临时目录对原始文件做过 `patch -p1` 正向验证，结果与预期文件一致。
 
 ## 后续
 
