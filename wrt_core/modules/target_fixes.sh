@@ -747,6 +747,24 @@ update_dnsmasq_conf() {
 }
 
 
+fix_config_generate_board_json() {
+    # 上游 82_config_generate 用 [ -f /etc/board.json ] 判断，0 字节文件也会
+    # 被当成有效并跳过重建；同时它先写 /tmp 再跨文件系统 mv，断电时会留下
+    # 0 字节的 /etc/board.json。改成 -s 判断并让 board_detect 在同文件系统内
+    # 用临时文件原子替换。
+    local file="$BUILD_DIR/package/base-files/files/lib/preinit/82_config_generate"
+
+    [ -f "$file" ] || return 0
+    grep -q '\[ -f /etc/board.json \]' "$file" || return 0
+
+    sed -i 's#\[ -f /etc/board.json \] ||#[ -s /etc/board.json ] ||#' "$file"
+    sed -i 's#/bin/board_detect /tmp/board.json#/bin/board_detect /etc/board.json#' "$file"
+    sed -i '/mv \/tmp\/board.json \/etc\/board.json/d' "$file"
+    sed -i 's#/bin/config_generate > /dev/null#/bin/config_generate > /dev/null; sync#' "$file"
+    echo "已修正 82_config_generate 的 board.json 0 字节问题。"
+}
+
+
 add_backup_info_to_sysupgrade() {
     local conf_path="$BUILD_DIR/package/base-files/files/etc/sysupgrade.conf"
 

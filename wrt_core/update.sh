@@ -117,6 +117,7 @@ stage_pre_install_source_fixes() {
     update_menu_location
     fix_compile_coremark
     update_dnsmasq_conf
+    fix_config_generate_board_json
     add_backup_info_to_sysupgrade
     update_mosdns_deconfig
     fix_quickstart
