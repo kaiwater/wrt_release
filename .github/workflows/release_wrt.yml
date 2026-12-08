@@ -302,6 +302,7 @@ jobs:
       - name: Prepare Release Body
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD_MODEL: ${{ matrix.model }}
         run: |
           {
             echo "云编译发布"
