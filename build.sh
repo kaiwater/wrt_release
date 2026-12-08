@@ -445,6 +445,13 @@ apply_config() {
         sed -i '/^CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT=/d' "$BASE_PATH/../$BUILD_DIR/.config"
         echo 'CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT="/opt/go-bootstrap"' >> "$BASE_PATH/../$BUILD_DIR/.config"
     fi
+
+    # Lima 的 QNAP 上有各条线共用的 ccache。复用它可以显著缩短本地重编，
+    # 也减少 CPU 占用；GHA 用自己的缓存，配置里不带这个路径。
+    if [[ -d /mnt/qnap/ccache ]]; then
+        sed -i '/^CONFIG_CCACHE_DIR=/d' "$BASE_PATH/../$BUILD_DIR/.config"
+        echo 'CONFIG_CCACHE_DIR="/mnt/qnap/ccache"' >> "$BASE_PATH/../$BUILD_DIR/.config"
+    fi
 }
 
 # 读取设备元信息，确定上游源码和构建目录。
