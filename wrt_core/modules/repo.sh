@@ -36,10 +36,12 @@ clean_up() {
 
 
 reset_feeds_conf() {
-    # 所有源码修正都基于远端分支或指定提交的干净状态。
+    # 先取远端再对齐。上游可能 force-push / rebase（chasey 的 wifi7 分支
+    # 就发生过），旧的“reset 后 pull”在本地与远端分叉时会要求配置
+    # pull.rebase / pull.ff，直接以 128 失败。
+    git_retry fetch origin
     git_retry reset --hard "origin/$REPO_BRANCH"
     git_retry clean -f -d
-    git_retry pull
     if [[ $COMMIT_HASH != "none" ]]; then
         git_retry checkout "$COMMIT_HASH"
     fi
