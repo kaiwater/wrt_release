@@ -436,6 +436,15 @@ apply_config() {
         cat "$CONFIG_FRAGMENT_DIR/$fragment.config" >> "$BASE_PATH/../$BUILD_DIR/.config"
     done
 
+    # Lima 等 aarch64 主机如果已经装好 Go bootstrap，就直接复用，省掉
+    # ~70MB 下载并跳过 feed 的架构白名单。版本不写死：/opt/go-bootstrap
+    # 跟随上游基线更新，跑通过就不动。x86_64（含 GHA）不生效。
+    local host_arch
+    host_arch=$(uname -m)
+    if [[ $host_arch == "aarch64" || $host_arch == "arm64" ]] && [[ -x /opt/go-bootstrap/bin/go ]]; then
+        sed -i '/^CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT=/d' "$BASE_PATH/../$BUILD_DIR/.config"
+        echo 'CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT="/opt/go-bootstrap"' >> "$BASE_PATH/../$BUILD_DIR/.config"
+    fi
 }
 
 # 读取设备元信息，确定上游源码和构建目录。

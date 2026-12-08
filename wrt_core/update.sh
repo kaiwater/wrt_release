@@ -90,6 +90,7 @@ stage_pre_install_source_fixes() {
     fix_dockerd_nested_executables
     fix_miniupnpd
     update_golang
+    fix_golang_bootstrap_arch
     ensure_vikingyfy_libffi
     change_dnsmasq2full
     fix_mk_def_depends

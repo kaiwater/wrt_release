@@ -264,6 +264,26 @@ fix_golang_versioned_build_deps() {
 }
 
 
+fix_golang_bootstrap_arch() {
+    # sbwml/packages_lang_golang 的预编译 bootstrap 同时提供 amd64/arm64
+    # 压缩包和对应 hash，但 BOOTSTRAP_GO_VALID_OS_ARCH 白名单漏了
+    # linux_arm64。aarch64 主机会在 Host/Compile 的 CheckHost 直接报
+    # “go-bootstrap cannot be installed on linux/arm64”，其实压缩包可用。
+    # 这里只补架构名，不锁 bootstrap 版本；上游更新版本后仍然有效。
+    # 注意：golang-bootstrap（go1.4 源码版）不支持 arm64，不能用同样补法。
+    local go_pkg="./feeds/packages/lang/golang/golang/Makefile"
+    local marker="wrt_release: aarch64 hosts use the prebuilt bootstrap"
+
+    [ -f "$go_pkg" ] || return 0
+    # 仅处理下载预编译 bootstrap 的变体（BOOTSTRAP_SOURCE 带 linux-$(PKG_ARCH)）。
+    grep -q 'BOOTSTRAP_SOURCE:=go.*linux-$(PKG_ARCH)' "$go_pkg" || return 0
+    grep -q "$marker" "$go_pkg" && return 0
+
+    printf '\n# %s\nBOOTSTRAP_GO_VALID_OS_ARCH += linux_arm64\n' "$marker" >> "$go_pkg"
+    echo "已为预编译 golang bootstrap 补充 linux_arm64 白名单。"
+}
+
+
 fix_dockerd_nested_executables() {
     # dockerd 29.x 的 hack/make/binary-daemon 会无条件复制
     # docker-init / rootlesskit 等嵌套可执行文件。OpenWrt 宿主只提供
