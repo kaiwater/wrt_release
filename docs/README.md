@@ -16,6 +16,8 @@
 
 ## 设备与功能
 
+- [OpenClash 与 IoT LAN 隔离](openclash-iot-isolation.md) — 黑名单方式让 IoT 网段绕过
+  OpenClash 代理与 DNS hijack，含新设备接入 checklist
 - [ksmbd 快速设置](ksmbd-quickstart.md) — 内核模式 SMB 的 LuCI 路径、账号、共享与排错
 - [SMB 发现依赖](smb-discovery-deps.md)
 - [软件包清单](package-inventory.md)
