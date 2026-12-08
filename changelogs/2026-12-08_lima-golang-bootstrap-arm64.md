@@ -61,8 +61,33 @@ arm64），跳过下载和该白名单；`mt798x-wifi7`（BE12）这一项是空
 - 用最小 GNU make 复现验证：追加后 `GO_HOST_OS_ARCH=linux_arm64` 不再
   触发 `CheckHost` 报错，`linux_amd64` 行为不变
 
+## 本地完整构建验证（2026-12-09）
+
+在 Lima 上跑通 `./build.sh tenda_be12_pro_immwrt`，不再走 GHA：
+
+```text
+时间        00:06:03 -> 00:32（约 26 分钟，ccache 命中）
+源码        r38781-93d076dd35（chasey 25.12-dev-wifi7）
+产物        artifacts/tenda_be12_pro_immwrt/
+            squashfs-sysupgrade.bin 49,858,839 B
+manifest    435 个包
+```
+
+与 12-07 GHA artifact（`dca9468`，435 包）逐包名对比：**包集合完全一致**，
+差异只有预期内的版本推进（`base-files`/kmod 的源码 revision、
+`dnsmasq-full 2.93-r2 -> r4`、`eip197-mini-firmware` 等）。
+
+- SmartDNS 三包为 0，`CONFIG_PACKAGE_smartdns` 与 PassWall
+  `INCLUDE_SmartDNS` 都是 `not set`
+- `sing-box 1.15.0_alpha17-r1`、`luci-app-passwall 26.12.1-r1`、
+  `chinadns-ng 2025.08.09-r1` 均在
+- 构建结束后 Lima：load `0.00`、可用内存 `7.1G`、QNAP `261G` 空闲，
+  `nice 10 + -j6` 未对共享主机造成压力
+
 ## 说明
 
 - 本地 arm64 与 GHA 仍是同一套 Go 源码（1.27.4），bootstrap 版本允许
   不同（Lima 1.24.13 / GHA 1.24.6），不影响目标产物。
 - GHA 继续作为备份通道，不再是 BE12 本地构建的前提。
+- GHA workflow artifact 里的 `*-bl2.bin` 来自缓存的 staging，不是 release
+  资产（26.12.02 release 只有 sysupgrade/manifest/sha256/version）。
