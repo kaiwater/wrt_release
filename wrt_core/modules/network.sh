@@ -2,12 +2,14 @@
 
 network_retry() {
     local max_attempts="${NETWORK_RETRY_MAX:-5}"
-    local delay_seconds="${NETWORK_RETRY_DELAY:-5}"
+    local delay_seconds="${NETWORK_RETRY_DELAY:-3}"
+    local max_delay="${NETWORK_RETRY_MAX_DELAY:-20}"
+    local cmd_timeout="${NETWORK_CMD_TIMEOUT:-90}"
     local attempt=1
     local exit_code
 
     while true; do
-        "$@" && return 0
+        timeout "$cmd_timeout" "$@" && return 0
         exit_code=$?
         if ((attempt >= max_attempts)); then
             return "$exit_code"
@@ -17,12 +19,15 @@ network_retry() {
         sleep "$delay_seconds"
         attempt=$((attempt + 1))
         delay_seconds=$((delay_seconds * 2))
+        ((delay_seconds > max_delay)) && delay_seconds=$max_delay
     done
 }
 
 git_retry() {
     local max_attempts="${NETWORK_RETRY_MAX:-5}"
-    local delay_seconds="${NETWORK_RETRY_DELAY:-5}"
+    local delay_seconds="${NETWORK_RETRY_DELAY:-3}"
+    local max_delay="${NETWORK_RETRY_MAX_DELAY:-20}"
+    local cmd_timeout="${GIT_CMD_TIMEOUT:-120}"
     local attempt=1
     local exit_code
     local clone_target=""
@@ -32,7 +37,7 @@ git_retry() {
     fi
 
     while true; do
-        git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 "$@" && return 0
+        timeout "$cmd_timeout" git -c http.lowSpeedLimit=2000 -c http.lowSpeedTime=20 "$@" && return 0
         exit_code=$?
         if ((attempt >= max_attempts)); then
             return "$exit_code"
@@ -46,13 +51,14 @@ git_retry() {
         sleep "$delay_seconds"
         attempt=$((attempt + 1))
         delay_seconds=$((delay_seconds * 2))
+        ((delay_seconds > max_delay)) && delay_seconds=$max_delay
     done
 }
 
 curl_retry() {
-    network_retry curl --retry 3 --retry-delay 2 --retry-all-errors "$@"
+    network_retry curl --connect-timeout 10 --max-time 90 "$@"
 }
 
 wget_retry() {
-    network_retry wget --tries=3 --waitretry=2 "$@"
+    network_retry wget --tries=1 --timeout=30 --waitretry=0 "$@"
 }
