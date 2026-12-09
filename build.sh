@@ -452,6 +452,15 @@ apply_config() {
         sed -i '/^CONFIG_CCACHE_DIR=/d' "$BASE_PATH/../$BUILD_DIR/.config"
         echo 'CONFIG_CCACHE_DIR="/mnt/qnap/ccache"' >> "$BASE_PATH/../$BUILD_DIR/.config"
     fi
+
+    # 内网源码镜像：能访问时优先从本地 Web 目录取源码包，减少公网下载。
+    # 不可达（例如 GHA）时自动跳过；LOCAL_MIRROR= 可显式关闭。
+    local local_mirror="${LOCAL_MIRROR-http://192.168.2.141/Openwrt_Package_Downloads}"
+    if [[ -n $local_mirror ]] && command -v curl >/dev/null 2>&1 \
+        && curl -sfI --max-time 2 "${local_mirror%/}/" >/dev/null 2>&1; then
+        sed -i '/^CONFIG_LOCALMIRROR=/d' "$BASE_PATH/../$BUILD_DIR/.config"
+        echo "CONFIG_LOCALMIRROR=\"$local_mirror\"" >> "$BASE_PATH/../$BUILD_DIR/.config"
+    fi
 }
 
 # 读取设备元信息，确定上游源码和构建目录。
