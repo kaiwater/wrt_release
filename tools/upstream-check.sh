@@ -53,11 +53,21 @@ release_source_rev() { # tag
 }
 
 release_upstream() { # tag -> "<owner/repo>\t<branch>"（从 release 正文的 Upstream/Source 行解析）
+	# 注意：release 正文可能把 repo 写成 `owner/repo`（带反引号）。这里必须去掉
+	# 反引号、URL 前缀和 .git 后缀，否则会拼出 repos/`owner/repo`/... 并 404。
 	"$GH" release view "$1" -R "$REL_REPO" --json body --jq '.body' 2>/dev/null |
 		awk '
 			/Upstream:/ {
 				for (i = 1; i < NF; i++)
-					if ($i == "Upstream:") { print $(i+1) "\t" $(i+2); exit }
+					if ($i == "Upstream:") {
+						repo = $(i+1)
+						branch = $(i+2)
+						gsub(/^`|`$/, "", repo)
+						gsub(/^`|`$/, "", branch)
+						gsub(/^https?:\/\/github\.com\//, "", repo)
+						sub(/\.git$/, "", repo)
+						print repo "\t" branch; exit
+					}
 			}
 			/Source:/ {
 				for (i = 1; i < NF; i++)
@@ -144,8 +154,8 @@ track() { # name repo branch base note
 
 	echo "  基线: ${base:0:12}  (${note})"
 	head=$(head_of "$repo" "$branch")
-	if [ -z "$head" ]; then
-		echo "  读取上游 HEAD 失败"
+	if ! printf '%s' "$head" | grep -Eq '^[0-9a-f]{40}$'; then
+		echo "  读取上游 HEAD 失败（repo/branch 解析异常）"
 		SUM_NAME+=("$name"); SUM_DELTA+=("?"); SUM_NOTE+=("head-error")
 		return
 	fi
@@ -161,6 +171,12 @@ track() { # name repo branch base note
 
 	status=$(printf '%s' "$cmp" | cut -f1)
 	ahead=$(printf '%s' "$cmp" | cut -f2)
+	if ! printf '%s' "$status" | grep -Eq '^(identical|ahead|behind|diverged)$' ||
+		! printf '%s' "$ahead" | grep -Eq '^[0-9]+$'; then
+		echo "  compare 失败（返回内容异常）"
+		SUM_NAME+=("$name"); SUM_DELTA+=("?"); SUM_NOTE+=("compare-error")
+		return
+	fi
 
 	if [ "${ahead:-0}" = "0" ]; then
 		echo "  新增: 0（${status}）"
