@@ -312,7 +312,7 @@ install_custom_feed() {
     register_local_feed_source "$custom_feed_dir" "$feeds_path"
 
     echo "正在更新 $custom_feed_name 本地 feed 索引..."
-    network_retry ./scripts/feeds update "$custom_feed_name"
+    NETWORK_CMD_TIMEOUT=${FEEDS_CUSTOM_TIMEOUT:-600} network_retry ./scripts/feeds update "$custom_feed_name"
 
     collect_missing_directories "$custom_feed_worktree_dir" required_feed_dirs missing_feed_dirs
 

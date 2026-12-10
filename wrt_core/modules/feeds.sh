@@ -35,7 +35,7 @@ update_feeds() {
         touch "$BUILD_DIR/include/bpf.mk"
     fi
 
-    network_retry ./scripts/feeds update -a
+    NETWORK_CMD_TIMEOUT=${FEEDS_UPDATE_TIMEOUT:-1800} network_retry ./scripts/feeds update -a
 }
 
 install_feeds() {
