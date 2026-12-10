@@ -477,8 +477,8 @@ install_ath11k_regd_fix() {
     # 同时修掉 firmware 传来的非法规则（cfg80211 会整包拒绝）。
     [ -f "$src" ] || return 0
     [ -d "$dst_dir" ] || return 0
-    # 补丁按 backports 6.18.55 的 reg.c 生成；换无线栈版本时先复核再放开。
-    grep -qE '^PKG_(SOURCE_)?VERSION[[:space:]]*:?=[[:space:]]*6\.18\.55' \
+    # 补丁按 backports 6.18.67 的 reg.c 重新生成；换无线栈版本时先复核再放开。
+    grep -qE '^PKG_(SOURCE_)?VERSION[[:space:]]*:?=[[:space:]]*6\.18\.67' \
         "$BUILD_DIR/package/kernel/mac80211/Makefile" 2>/dev/null || return 0
 
     install -Dm644 "$src" "$dst_dir/991-ath11k-regd-sanitize.patch"
