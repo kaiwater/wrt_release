@@ -127,7 +127,7 @@ jobs:
             REPO_FLAG_HASH="no-repo-flag"
           fi
           echo "REPO_FLAG_HASH=$REPO_FLAG_HASH" >> "$GITHUB_ENV"
-          echo "SOURCE_REV=$(git -C action_build rev-parse --short=12 HEAD 2>/dev/null || echo unknown)" >> "$GITHUB_ENV"
+          echo "SOURCE_REV=$(git -C action_build rev-parse HEAD 2>/dev/null || echo unknown)" >> "$GITHUB_ENV"
 
       - name: Restore Downloads
         uses: actions/cache/restore@v6.1.0
@@ -315,8 +315,7 @@ jobs:
             echo "- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             echo
             echo "### 默认配置"
-            echo "- LAN 地址: ${LAN_ADDR}/24"
-            echo "- WiFi 密码: ${WIFI_PASSWORD}"
+            echo "- 默认 LAN 地址"
             echo "- Kernel: ${KVER}"
             echo "- KMOD 归档: ${KMOD_ARCHIVE}"
             echo
