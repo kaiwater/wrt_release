@@ -1,9 +1,0 @@
-#!/bin/sh
-# OpenClash geo 数据发布规范：只使用内置的 geoip.metadb / geosite.dat，
-# 关闭自动更新，避免 Country.mmdb 覆盖分类库。
-[ -f /etc/config/openclash ] || exit 0
-uci -q get openclash.config >/dev/null 2>&1 || exit 0
-uci -q set openclash.config.geoip_auto_update='0'
-uci -q set openclash.config.geosite_auto_update='0'
-uci -q commit openclash
-exit 0
