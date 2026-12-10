@@ -154,6 +154,7 @@ stage_post_install_package_fixes() {
     update_script_priority
     update_geoip
     update_openclash_core
+    install_openclash_geo_data
     fix_openssl_ktls
     fix_opkg_check
     fix_tailscale_overlap
