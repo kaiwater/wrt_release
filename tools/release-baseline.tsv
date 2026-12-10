@@ -44,3 +44,4 @@ kaiwater/wrt_release	26.12.09_15.54.38_aliyun_ap8220_libwrt	5bf208336d60	LibWrt 
 kaiwater/wrt_release	26.12.09_16.23.44_aliyun_ap8220_2g_libwrt	5bf208336d60	LibWrt 25.12-nss, kernel 6.12.120, AP8220 2G/512MiB NAND, PassWall+OpenClash, SmartDNS removed
 kaiwater/wrt_release	26.12.09_19.04.25_jdcloud_ipq60xx_libwrt	5bf208336d60	LibWrt 25.12-nss, kernel 6.12.120, AX6600 PassWall+OpenClash, SmartDNS removed
 kaiwater/wrt_release	26.12.09_19.29.56_xiaomi_ax3600_libwrt	5bf208336d60	LibWrt 25.12-nss, kernel 6.12.120, AX3600 NSS 512M, SmartDNS removed
+kaiwater/wrt_release	26.12.10_12.34.00_tenda_be12_pro_immwrt	c26fdc11bce86eb510b4e82014f152e47eaf83ff	BE12 Pro PassWall, chasey 25.12-dev-wifi7, mtwifi-cfg refactor
