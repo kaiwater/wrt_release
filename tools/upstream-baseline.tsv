@@ -7,6 +7,7 @@ libwrt	LiBwrt/LibWrt	25.12-nss	82007b7ec2ee6a0f1b1995b5f71bce5e791d3c95	AX6600 2
 ap8220	LiBwrt/LibWrt	25.12-nss	54a6920bd4ac42310290de5c7fa39c590bdfdd48	AP8220 26.11.30
 chasey-wifi7	chasey-dev/immortalwrt-mt798x-rebase	25.12-dev-wifi7	c26fdc11bce86eb510b4e82014f152e47eaf83ff	BE12 Pro 26.12.10
 chasey-25.12	chasey-dev/immortalwrt-mt798x-rebase	25.12	458d2f7e9295ee3709dc4f0d5ca5fabbd4cc1863	RAX3000M 20261130
+nss-edma	kuncy7/openwrt-nss-edma	c3po-tag-8021q	5b38de02a196ddc12170a6826cdc9997ce388f71	AX6000 NSS-EDMA 26.12.12 release
 dev-jdcloud_ipq60xx_libwrt	LiBwrt/LibWrt	25.12-nss	82007b7ec2ee6a0f1b1995b5f71bce5e791d3c95	AX6600 26.11.30
 dev-aliyun_ap8220_libwrt	LiBwrt/LibWrt	25.12-nss	54a6920bd4ac42310290de5c7fa39c590bdfdd48	AP8220 26.11.30
 dev-xiaomi_ax3600_libwrt	LiBwrt/LibWrt	25.12-nss	54a6920bd4ac42310290de5c7fa39c590bdfdd48	AX3600 26.11.28

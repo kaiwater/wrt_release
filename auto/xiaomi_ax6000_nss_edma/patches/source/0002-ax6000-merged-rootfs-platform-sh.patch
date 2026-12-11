@@ -1,0 +1,45 @@
+diff --git a/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh b/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
+index aff4be2..71ad2cc 100644
+--- a/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
++++ b/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
+@@ -23,17 +23,16 @@ xiaomi_initramfs_prepare() {
+ 		return 1
+ 	fi
+ 
+-	local kern_mtdnum="$( find_mtd_index ubi_kernel )"
+-	if [ ! "$kern_mtdnum" ]; then
+-		echo "unable to find mtd partition ubi_kernel"
+-		return 1
+-	fi
+-
+ 	ubidetach -m "$rootfs_mtdnum"
+ 	ubiformat /dev/mtd$rootfs_mtdnum -y
+ 
+-	ubidetach -m "$kern_mtdnum"
+-	ubiformat /dev/mtd$kern_mtdnum -y
++	# Older layouts have a separate ubi_kernel partition; the AX6000
++	# merged layout does not.
++	local kern_mtdnum="$( find_mtd_index ubi_kernel )"
++	if [ -n "$kern_mtdnum" ]; then
++		ubidetach -m "$kern_mtdnum"
++		ubiformat /dev/mtd$kern_mtdnum -y
++	fi
+ }
+ 
+ # tplink_set_boot_idx <slot>: point TP-Link's U-Boot at a rootfs slot.
+@@ -659,8 +658,13 @@ platform_do_upgrade() {
+ 		fw_setenv flag_try_sys1_failed 8
+ 		fw_setenv flag_try_sys2_failed 8
+ 
+-		# Kernel and rootfs are placed in 2 different UBI
+-		CI_KERN_UBIPART="ubi_kernel"
++		if [ "$(board_name)" = "xiaomi,ax6000" ]; then
++			# AX6000 uses one merged "rootfs" UBI partition.
++			CI_KERN_UBIPART="rootfs"
++		else
++			# Kernel and rootfs are placed in 2 different UBI.
++			CI_KERN_UBIPART="ubi_kernel"
++		fi
+ 		CI_ROOT_UBIPART="rootfs"
+ 		CI_DATA_UBIPART="rootfs"
+ 		nand_do_upgrade "$1"

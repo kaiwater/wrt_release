@@ -1,0 +1,61 @@
+#!/bin/sh
+# Site defaults for the AX6000 NSS-EDMA build.
+#
+# The local ImmortalWrt-based builds use package/emortal/default-settings for
+# these values.  openwrt-nss-edma is vanilla OpenWrt and does not carry that
+# package, so the same handful of settings lives here instead.
+#
+# Only replace factory defaults; a sysupgrade with a preserved config must
+# keep the user's LAN address, hostname, timezone and theme.
+
+LAN_ADDR="${LAN_ADDR:-192.168.50.1}"
+
+current=$(uci -q get network.lan.ipaddr)
+if [ -z "$current" ] || [ "$current" = "192.168.1.1" ]; then
+	uci -q set "network.lan.ipaddr=${LAN_ADDR}"
+	uci -q set network.lan.netmask='255.255.255.0'
+	uci -q commit network
+fi
+
+current=$(uci -q get system.@system[0].hostname)
+if [ -z "$current" ] || [ "$current" = "OpenWrt" ]; then
+	uci -q set system.@system[0].hostname='AX6000'
+	uci -q commit system
+fi
+
+current=$(uci -q get system.@system[0].description)
+if [ -z "$current" ]; then
+	uci -q set system.@system[0].description='Xiaomi AX6000 NSS-EDMA'
+	uci -q commit system
+fi
+
+current=$(uci -q get system.@system[0].timezone)
+if [ -z "$current" ] || [ "$current" = "UTC" ]; then
+	uci -q set system.@system[0].timezone='CST-8'
+	uci -q set system.@system[0].zonename='Asia/Shanghai'
+	uci -q commit system
+fi
+
+current=$(uci -q get system.ntp.enabled)
+if [ -z "$current" ]; then
+	uci -q set system.ntp.enabled='1'
+	uci -q set system.ntp.enable_server='0'
+	uci -q commit system
+fi
+
+# LuCI: Argon is the primary theme in the local builds.  Only set it when the
+# user has not chosen a theme/language yet.
+if uci -q get luci.main >/dev/null 2>&1; then
+	current=$(uci -q get luci.main.mediaurlbase)
+	if [ -z "$current" ] || [ "$current" = "/luci-static/bootstrap" ]; then
+		uci -q set luci.main.mediaurlbase='/luci-static/argon'
+		uci -q commit luci
+	fi
+	current=$(uci -q get luci.main.lang)
+	if [ -z "$current" ] || [ "$current" = "auto" ]; then
+		uci -q set luci.main.lang='zh_cn'
+		uci -q commit luci
+	fi
+fi
+
+exit 0

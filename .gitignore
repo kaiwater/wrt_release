@@ -45,6 +45,9 @@ sensitive/*
 tapchk-*.txt
 relbase/
 
+# AX6000 NSS-EDMA 轻合并构建产物（源码树默认在仓库外）
+auto/xiaomi_ax6000_nss_edma/out/
+
 # 含真实设备地址/UUID 的部署配置，仓库里只放 *.example
 tools/ap-patrol/targets.conf
 tools/ap-patrol/config.env

@@ -1,0 +1,31 @@
+name: Watch kuncy7/openwrt-nss-edma
+
+on:
+  schedule:
+    # Daily, after the upstream's usual merge window.
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: watch-nss-edma
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compare pinned revision with upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          OPEN_ISSUE: "1"
+        run: |
+          chmod +x tools/watch-nss-edma.sh
+          tools/watch-nss-edma.sh

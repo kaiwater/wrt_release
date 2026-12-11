@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 对比四条固件线的上游新增提交。
+# 对比五条固件线的上游新增提交。
 #
 # 用法:
 #   ./tools/upstream-check.sh            # 只输出摘要和每条线的新提交
@@ -7,16 +7,18 @@
 #
 # 依赖: gh（已登录）、curl 不需要
 #
-# 四条线:
+# 五条线:
 #   1) LibWrt         LiBwrt/LibWrt 25.12-nss        （AX6600 / JD CS-02，含 AX3600 / AP8220）
 #   2) AP8220         跟随最近一次 AP8220 release 正文里声明的上游
 #                     （2026-11-28 起为 LibWrt 25.12-nss；更早为 VIKINGYFY main）
 #   3) chasey wifi7   chasey-dev/immortalwrt-mt798x-rebase 25.12-dev-wifi7（BE12 Pro）
 #   4) chasey 25.12   chasey-dev/immortalwrt-mt798x-rebase 25.12（RAX3000M）
+#   5) NSS-EDMA       kuncy7/openwrt-nss-edma c3po-tag-8021q（Xiaomi AX6000 轻合并）
 #
 # 基线取自各自最近一次 release：
 #   1-3: release 正文里的 "Upstream: ... @ <rev>" 或 "Source: ... @ <rev>"
 #   4:   tools/release-baseline.tsv 里记录的、该 release 使用的 chasey commit
+#   5:   auto/xiaomi_ax6000_nss_edma/.last_sync_commit
 # 取不到时回退为 release 日期之前的最后一个上游提交；
 # release 不存在（例如仓库重建后）时回退到 tools/upstream-baseline.tsv。
 #
@@ -328,6 +330,27 @@ if [ -z "$base" ]; then
 	[ -n "$row" ] && base=$(printf '%s\n' "$row" | cut -f3)
 fi
 track "chasey 25.12 (MT798x build)" "$CHASEY_REPO" "25.12" "$base" "release ${rax_tag:-baseline-file} @ ${rax_repo:-baseline-file}"
+
+# 5) NSS-EDMA (Xiaomi AX6000 轻合并)
+#    基线是本地构建记录的 .last_sync_commit；没有时回退到
+#    tools/upstream-baseline.tsv 的 nss-edma 行。
+nss_pin_file="$SCRIPT_DIR/../auto/xiaomi_ax6000_nss_edma/.last_sync_commit"
+nss_repo="kuncy7/openwrt-nss-edma"
+nss_branch="c3po-tag-8021q"
+base=""
+if [ -f "$nss_pin_file" ]; then
+	base=$(tr -d '[:space:]' <"$nss_pin_file")
+fi
+if [ -z "$base" ]; then
+	row=$(fallback_row nss-edma)
+	if [ -n "$row" ]; then
+		nss_repo=$(printf '%s\n' "$row" | cut -f1)
+		nss_branch=$(printf '%s\n' "$row" | cut -f2)
+		base=$(printf '%s\n' "$row" | cut -f3)
+	fi
+fi
+track "NSS-EDMA (Xiaomi AX6000)" "$nss_repo" "$nss_branch" "$base" \
+	"$([ -f "$nss_pin_file" ] && echo "local builder pin" || echo "baseline-file")"
 
 # 摘要
 echo

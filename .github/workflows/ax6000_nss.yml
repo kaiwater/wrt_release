@@ -1,0 +1,174 @@
+name: Build Xiaomi AX6000 NSS-EDMA
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Upstream commit/tag/branch (empty = c3po-tag-8021q HEAD)"
+        required: false
+        type: string
+        default: ""
+      debug:
+        description: "Serial verbose build (make -j1 V=s)"
+        required: false
+        type: boolean
+        default: false
+      with_kmods_extra:
+        description: "Also build upstream kmods-extra as modules (slower)"
+        required: false
+        type: boolean
+        default: false
+      update_pin:
+        description: "Write the built upstream SHA to .last_sync_commit"
+        required: false
+        type: boolean
+        default: true
+      draft_release:
+        description: "Create a draft GitHub release with the images"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: ax6000-nss-edma
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM_REPO: kuncy7/openwrt-nss-edma
+  UPSTREAM_BRANCH: c3po-tag-8021q
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h /
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential ccache file g++ g++-multilib gawk gcc-multilib \
+            gettext git libelf-dev libncurses-dev libssl-dev python3 \
+            python3-setuptools rsync swig unzip wget zlib1g-dev bzip2
+          ccache --version | head -1
+
+      - name: Resolve upstream revision
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [ -n "$REF" ]; then
+            sha=$(gh api "repos/$UPSTREAM_REPO/commits/$REF" --jq '.sha')
+          else
+            sha=$(git ls-remote "https://github.com/$UPSTREAM_REPO.git" \
+              "refs/heads/$UPSTREAM_BRANCH" | awk '{print $1}')
+          fi
+          [ -n "$sha" ] || { echo "cannot resolve upstream revision"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "upstream=$sha"
+
+      - name: Restore downloads
+        uses: actions/cache/restore@v4
+        with:
+          path: nss-edma-dl
+          key: ${{ runner.os }}-ax6000-nss-dl-${{ steps.upstream.outputs.sha }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-ax6000-nss-dl-${{ steps.upstream.outputs.sha }}-
+            ${{ runner.os }}-ax6000-nss-dl-
+
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: nss-edma-ccache
+          key: ${{ runner.os }}-ax6000-nss-ccache-${{ steps.upstream.outputs.sha }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-ax6000-nss-ccache-${{ steps.upstream.outputs.sha }}-
+            ${{ runner.os }}-ax6000-nss-ccache-
+
+      - name: Build
+        env:
+          SRC_DIR: ${{ github.workspace }}/nss-edma-src
+          DL_DIR: ${{ github.workspace }}/nss-edma-dl
+          CCACHE_DIR: ${{ github.workspace }}/nss-edma-ccache
+          OUT_DIR: ${{ github.workspace }}/nss-edma-out
+          REF: ${{ inputs.ref }}
+          DEBUG: ${{ inputs.debug && '1' || '0' }}
+          WITH_KMODS_EXTRA: ${{ inputs.with_kmods_extra && '1' || '0' }}
+          UPDATE_PIN: ${{ inputs.update_pin && '1' || '0' }}
+        run: |
+          chmod +x auto/xiaomi_ax6000_nss_edma/scripts/build.sh
+          auto/xiaomi_ax6000_nss_edma/scripts/build.sh
+
+      - name: Save downloads
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: nss-edma-dl
+          key: ${{ runner.os }}-ax6000-nss-dl-${{ steps.upstream.outputs.sha }}-${{ github.run_id }}
+
+      - name: Save ccache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: nss-edma-ccache
+          key: ${{ runner.os }}-ax6000-nss-ccache-${{ steps.upstream.outputs.sha }}-${{ github.run_id }}
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: ax6000-nss-edma-${{ github.run_number }}
+          path: nss-edma-out/**
+          if-no-files-found: error
+
+      - name: Record verified pin
+        if: success() && inputs.update_pin
+        run: |
+          set -euo pipefail
+          pin=auto/xiaomi_ax6000_nss_edma/.last_sync_commit
+          if git diff --quiet -- "$pin"; then
+            echo "pin unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add "$pin"
+          git commit -m "build(ax6000-nss): record upstream $(cut -c1-12 "$pin")"
+          git push
+
+      - name: Create draft release
+        if: success() && inputs.draft_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="ax6000-nss-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          source_file=$(find nss-edma-out -name SOURCE.txt -type f | head -n1)
+          {
+            echo "Xiaomi AX6000 NSS-EDMA draft build."
+            echo
+            echo '```'
+            cat "$source_file"
+            echo '```'
+            echo
+            echo "Requires real-device verification before publishing."
+          } > /tmp/ax6000-nss-notes.md
+          mapfile -t assets < <(find nss-edma-out -type f)
+          gh release create "$tag" --draft --title "$tag" \
+            --notes-file /tmp/ax6000-nss-notes.md "${assets[@]}"
