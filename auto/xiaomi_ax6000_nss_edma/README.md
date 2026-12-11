@@ -205,6 +205,30 @@ web UI 里直接刷 `squashfs-sysupgrade.bin`。
 刷入包含 patch 0002 的新镜像后，设备上的 `platform.sh` 就是合并布局版本，
 以后可以直接用 `*-squashfs-sysupgrade.bin`。
 
+### 7.3 配套 U-Boot（可选）
+
+Release 里附带 `openwrt-ipq5018_xiaomi_ax6000-u-boot.mbn`：
+
+- 来源 / credit：恩山论坛（right.com.cn）原帖
+  <https://www.right.com.cn/forum/thread-8500737-1-1.html>
+- 文件按原样附带，未修改
+- 已和真机当前 `/dev/mtd11`、`/dev/mtd12` 的前 470364 字节逐字节比对，
+  sha256 完全一致
+
+仅在当前 U-Boot 损坏或确实需要重刷时使用；写入过程不要断电：
+
+```sh
+mtd write /tmp/openwrt-ipq5018_xiaomi_ax6000-u-boot.mbn /dev/mtd11
+mtd verify /tmp/openwrt-ipq5018_xiaomi_ax6000-u-boot.mbn /dev/mtd11
+
+mtd write /tmp/openwrt-ipq5018_xiaomi_ax6000-u-boot.mbn /dev/mtd12
+mtd verify /tmp/openwrt-ipq5018_xiaomi_ax6000-u-boot.mbn /dev/mtd12
+
+sync
+```
+
+`mtd11` = `0:appsbl`，`mtd12` = `0:appsbl_1`；两个槽都 verify 通过后再重启。
+
 刷机前至少确认：
 
 ```sh

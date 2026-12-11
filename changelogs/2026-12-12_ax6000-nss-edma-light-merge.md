@@ -73,6 +73,11 @@ Diskman、sgdisk、smartmontools-drivedb 以及 exFAT/VFAT/NTFS3 存储支持一
   - `nss-status` = `OFFLOAD ACTIVE`；`nssqos` running/enabled
   - radio0/radio1/radio2 全部 up；PassWall running；WAN ping 正常
 - release：`26.12.12_04.32.35_xiaomi_ax6000_nss_edma`
+  - 附带配套 U-Boot `openwrt-ipq5018_xiaomi_ax6000-u-boot.mbn`
+    （sha256 `6f5d60d26284b86d317ed2f71d28d155b380bb0ec1d0bcebaa521c03fbf2501d`），
+    来源 / credit：恩山论坛原帖
+    <https://www.right.com.cn/forum/thread-8500737-1-1.html>；
+    已与真机 mtd11/mtd12 逐字节核对一致
 - 已加 `patches/source/0002-ax6000-merged-rootfs-platform-sh.patch`，新镜像
   自己的 `platform.sh` 会在合并布局上正确处理 tar `.bin`。
 - 更早的 `034310` 仍是作废版本（`ubiblock0_0`）；`040354` 是首个可用版本，
