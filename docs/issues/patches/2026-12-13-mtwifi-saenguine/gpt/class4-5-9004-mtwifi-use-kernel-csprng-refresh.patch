@@ -1,0 +1,75 @@
+--- a/mt_wifi/embedded/common/mlme.c
++++ b/mt_wifi/embedded/common/mlme.c
+@@ -6823,27 +6823,11 @@
+  */
+ UCHAR RandomByte(RTMP_ADAPTER *pAd)
+ {
+-	ULONG i;
+-	UCHAR R, Result;
++	UINT32 r;
+ 
+-	R = 0;
+-
+-	if (pAd->Mlme.ShiftReg == 0)
+-		NdisGetSystemUpTime((ULONG *)&pAd->Mlme.ShiftReg);
+-
+-	for (i = 0; i < 8; i++) {
+-		if (pAd->Mlme.ShiftReg & 0x00000001) {
+-			pAd->Mlme.ShiftReg = ((pAd->Mlme.ShiftReg ^ LFSR_MASK) >> 1) | 0x80000000;
+-			Result = 1;
+-		} else {
+-			pAd->Mlme.ShiftReg = pAd->Mlme.ShiftReg >> 1;
+-			Result = 0;
+-		}
+-
+-		R = (R << 1) | Result;
+-	}
+-
+-	return R;
++	(void)pAd;
++	get_random_bytes(&r, sizeof(r));
++	return (UCHAR)r;
+ }
+ 
+ 
+--- a/mt_wifi/embedded/security/cmm_wpa.c
++++ b/mt_wifi/embedded/security/cmm_wpa.c
+@@ -1246,35 +1246,9 @@
+ 	IN	UCHAR			*macAddr,
+ 	OUT	UCHAR			*random)
+ {
+-	INT		i, curr;
+-	UCHAR	local[80], KeyCounter[32];
+-	UCHAR	result[80];
+-	ULONG	CurrentTime;
+-	UCHAR	prefix[] = {'I', 'n', 'i', 't', ' ', 'C', 'o', 'u', 'n', 't', 'e', 'r'};
+-	/* Zero the related information*/
+-	NdisZeroMemory(result, 80);
+-	NdisZeroMemory(local, 80);
+-	NdisZeroMemory(KeyCounter, 32);
+-
+-	for	(i = 0;	i <	32;	i++) {
+-		/* copy the local MAC address*/
+-		COPY_MAC_ADDR(local, macAddr);
+-		curr =	MAC_ADDR_LEN;
+-		/* concatenate the current time*/
+-		NdisGetSystemUpTime(&CurrentTime);
+-		NdisMoveMemory(&local[curr],  &CurrentTime,	sizeof(CurrentTime));
+-		curr +=	sizeof(CurrentTime);
+-		/* concatenate the last result*/
+-		NdisMoveMemory(&local[curr],  result, 32);
+-		curr +=	32;
+-		/* concatenate a variable */
+-		NdisMoveMemory(&local[curr],  &i,  2);
+-		curr +=	2;
+-		/* calculate the result*/
+-		PRF(KeyCounter, 32, prefix, 12, local, curr, result, 32);
+-	}
+-
+-	NdisMoveMemory(random, result,	32);
++	(void)pAd;
++	(void)macAddr;
++	get_random_bytes(random, 32);
+ }
+ 
+ 
