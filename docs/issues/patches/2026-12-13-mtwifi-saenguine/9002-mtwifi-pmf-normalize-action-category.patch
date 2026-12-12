@@ -1,0 +1,14 @@
+--- a/mt_wifi/embedded/security/pmf.c
++++ b/mt_wifi/embedded/security/pmf.c
+@@ -905,7 +905,10 @@
+ 			if (frame_len < (octet_idx + 1))
+ 				return NORMAL_FRAME;
+ 
+-			Category = (UCHAR) (pHdr->Octet[(pHdr->FC.Order ? 4 : 0)]);
++			/* The action-frame dispatcher masks the category MSB (see
++			 * ap_mlme.c/common mlme.c), so classify the same value here.
++			 */
++			Category = (UCHAR) (pHdr->Octet[(pHdr->FC.Order ? 4 : 0)] & 0x7F);
+ 
+ 			switch (Category) {
+ 			/* Refer to IEEE 802.11w Table7-24 */

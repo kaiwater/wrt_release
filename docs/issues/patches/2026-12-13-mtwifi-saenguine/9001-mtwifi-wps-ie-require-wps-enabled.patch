@@ -1,0 +1,15 @@
+--- a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+@@ -1215,9 +1215,10 @@
+ #ifdef WSC_AP_SUPPORT
+ #ifdef WSC_V2_SUPPORT
+ 
+-				if ((pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.WscControl.WscV2Info.bWpsEnable) ||
+-					(pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.WscControl.WscV2Info.bEnableWpsV2 == FALSE))
++				if ((pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.WscControl.WscConfMode != WSC_DISABLE) &&
++					((pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.WscControl.WscV2Info.bWpsEnable) ||
++					 (pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.WscControl.WscV2Info.bEnableWpsV2 == FALSE)))
+ #endif /* WSC_V2_SUPPORT */
+ 					ie_lists->bWscCapable = TRUE;
+ 
+ #ifdef RT_CFG80211_SUPPORT
