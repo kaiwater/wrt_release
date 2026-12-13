@@ -92,6 +92,6 @@ AP 重启后的正常 PMKSA 失效回退，不作为上游 047/055 缺陷。
 
 ## 下一步
 
-1. `.148` 继续挂机观察（`/root/up-soak.log` 每 5 分钟记录内存/load/Oops/RCU）。
-2. 观察期通过后，用同一 `25.12-upstream-security` 基线构建 `.146/.144/.149` 镜像。
+1. 四台已统一到同一基线镜像，见 `2026-12-13-mtwifi-upstream-r4-rollout.md`。
+2. `.148` 继续挂机观察（`/root/up-soak.log` 每 5 分钟记录内存/load/Oops/RCU）。
 3. 上游 055 的 SAE 回调删除路径继续结合实机观察；只有出现卡死/timer 异常时才补 v5 的 destroying 方案。
