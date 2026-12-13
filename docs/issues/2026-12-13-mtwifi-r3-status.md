@@ -12,27 +12,20 @@ R2 已在 `.148` 单机验证；R3 只做低风险收尾，不改变 R2 认证�
 | 9007 | EAPOL KeyAck 角色一致性检查 + 5s 日志限速 | 已合入 R2 |
 | 9010 | `crypt_biginteger.c` / `bn_lib.c` 的本地 LFSR 改为 `get_random_u8()` | 已合入 |
 | 9009 | A4 Addr4 路径不删除 PMF 客户端 | 已合入 |
+| 9008v2 | PMF + 已授权客户端的跨 BSS/band auth 拒绝，不删除；非 PMF 保留原漫游语义 | 已合入 |
 | 9014 | SAE 消费要求非零 `auth_gen` 且精确匹配 | 已合入 |
 
+## 9008v2 的取舍
+
+用户确认双频切换不是刚需，PMF 漫游允许 deauth 后重新 4-way，安全优先。
+
+- PMF + `PortSecured`：跨 band / BSSID 不匹配的 Authentication 直接拒绝，不删除条目；
+- 非 PMF：保留原来的 `MacTableDeleteEntry` 漫游语义；
+- 失败分支设置 `status_code = MLME_UNSPECIFY_FAIL`。
+
+因此 9008v2 关闭的是“PMF 客户端被跨 BSS auth 删除”的问题；代价是 PMF 客户端跨 BSS/band 需要重新认证。完整的 SA Query / FT / MBO 语义仍留到后续版本。
+
 ## 暂缓
-
-### 9008 跨 BSS Authentication 删除
-
-草案：`patches/2026-12-13-mtwifi-saenguine/9008-mtwifi-cross-bss-auth-no-delete.patch`
-
-暂缓原因：
-
-- 直接把跨 band / BSSID 不匹配分支改成 `goto auth_failure`，会阻止正常双频切换、跨 BSSID roaming、FT/MBO 认证；
-- 该路径同时承担“客户端已移动到另一个 BSS”的正常清理；
-- 正确修复需要区分“已授权的 PMF 客户端收到异常 auth”和“正常漫游的新认证”，并对前者使用 SA Query，而不是简单不删除；
-- 本轮没有独立验证 FT/MBO/Band Steering，不纳入生产候选。
-
-下一轮设计要点：
-
-1. 对 PMF + PortSecured 的既有条目，跨 BSS/band auth 先触发 SA Query，不立即删除；
-2. SA Query 失败或超时后才清理；
-3. 非 PMF 客户端保留现有漫游清理语义；
-4. 覆盖 2.4G↔5G、跨 BSSID、FT、MBO/Band Steering 回归。
 
 ### 9006 SAE 定时器生命周期
 
@@ -56,7 +49,33 @@ R2 已在 `.148` 单机验证；R3 只做低风险收尾，不改变 R2 认证�
 
 当前 fleet `MWDS=n`、普通 AP 不进入 A4，风险受限；MWDS/Mesh 构建需单独回归。
 
+## 实机验证（.148）
+
+R3 镜像：
+
+```text
+sha256  1e5003920a7065ade468c8dc2afc37e6cfc4dc763d7fc47ded3008d1a4852df8
+mt_wifi.ko 43fb429555e5f49fe4f88c46aa253b536d2519e63f8129ab6a5a9bad83a321fe
+版本 r0-e773c38 20261213 142020（r0+10-5636de09df）
+```
+
+结果：
+
+| 项目 | 结果 |
+|---|---|
+| WPA3-SAE 客户端接入 | 通过 |
+| WPA3-SAE 断线重连 | 通过，deauth 后重新 4-way |
+| 客户端数据面 | 通过，`apclix0` DHCP + ping AP |
+| 双频 4 SSID | 通过 |
+| DNS / OpenClash | 通过 |
+| DAT 配置 | 与 R2 前一致 |
+| 内核异常 | 无 Oops/BUG/panic |
+| R2/R3 错误日志 | 无 `PMK is not valid` / `OWE DH` 丢弃 |
+
+未覆盖：9008v2 的 PMF 跨 BSS/band 异常 auth 实网用例、9009 的 A4/MWDS 用例（当前无对应配置）。
+
 ## 回归边界
+
 
 R3 不改变 WPA2/WPA3 4-way 主路径，但 9014 会改变 SAE 实例消费条件，必须验证：
 
