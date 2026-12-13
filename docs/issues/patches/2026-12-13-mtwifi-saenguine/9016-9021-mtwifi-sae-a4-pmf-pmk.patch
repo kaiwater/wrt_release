@@ -1,0 +1,642 @@
+diff --git a/mt_wifi/embedded/ap/ap_sec.c b/mt_wifi/embedded/ap/ap_sec.c
+index 24e26b5..d99bd0a 100644
+--- a/mt_wifi/embedded/ap/ap_sec.c
++++ b/mt_wifi/embedded/ap/ap_sec.c
+@@ -1133,6 +1133,13 @@ VOID WpaSend(RTMP_ADAPTER *pAdapter, UCHAR *pPacket, ULONG Len)
+ 					os_move_mem(&pEntry->SecConfig.Handshake.SAddr, pEntry->Addr, MAC_ADDR_LEN);
+ 					if (pEntry->SecConfig.key_deri_alg == SEC_KEY_DERI_SHA384)
+ 						pmk_len = LEN_PMK_SHA384;
++					if (!sec_pmk_is_valid(
++						    &pAdapter->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.SecConfig,
++						    pEntry->SecConfig.AKMMap)) {
++						MTWF_DBG(pAdapter, DBG_CAT_SEC, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
++							 "EAP success without a valid BSS PMK, skip 4-way\n");
++						break;
++					}
+ 					os_move_mem(&pEntry->SecConfig.PMK,
+ 						    &pAdapter->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.SecConfig.PMK,
+ 						    pmk_len);
+diff --git a/mt_wifi/embedded/common/rtmp_init.c b/mt_wifi/embedded/common/rtmp_init.c
+index 74a4b0d..42ef139 100644
+--- a/mt_wifi/embedded/common/rtmp_init.c
++++ b/mt_wifi/embedded/common/rtmp_init.c
+@@ -2936,6 +2936,32 @@ end:
+ }
+ 
+ 
++/* Synchronous timer shutdown for objects that cannot tolerate a running
++ * callback after release.  del_timer_sync() is used because
++ * timer_shutdown_sync() is GPL-only and unavailable to this module.
++ * Callers must prevent re-arming via their own state gate (SAE destroying).
++ */
++VOID RTMPShutdownTimer(RALINK_TIMER_STRUCT *pTimer)
++{
++	if (!pTimer || !pTimer->timer_lock)
++		return;
++
++	RTMP_SEM_LOCK(pTimer->timer_lock);
++	if (pTimer->Valid) {
++		pTimer->Repeat = FALSE;
++		RTMP_SEM_UNLOCK(pTimer->timer_lock);
++
++		RTMP_OS_Shutdown_Timer(&pTimer->TimerObj);
++
++		RTMP_SEM_LOCK(pTimer->timer_lock);
++		RTMP_OS_Release_Timer(&pTimer->TimerObj);
++		pTimer->Valid = FALSE;
++		RTMP_TimerListRelease(pTimer->pAd, pTimer);
++	}
++	RTMP_SEM_UNLOCK(pTimer->timer_lock);
++}
++
++
+ /*
+ 	========================================================================
+ 
+diff --git a/mt_wifi/embedded/fsm/ap_mgmt_auth.c b/mt_wifi/embedded/fsm/ap_mgmt_auth.c
+index ab1006c..a69c626 100644
+--- a/mt_wifi/embedded/fsm/ap_mgmt_auth.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_auth.c
+@@ -614,6 +614,30 @@ VOID ap_peer_auth_req_at_idle_action(RTMP_ADAPTER *pAd, MLME_QUEUE_ELEM *Elem)
+ 
+ 	pEntry = MacTableLookup(pAd, pAuth_info->addr2);
+ 
++#ifdef DOT11W_PMF_SUPPORT
++	/* Reject a PMF-secured client's cross-band or mismatched-BSSID auth
++	 * before touching TWT/idle state.  Legitimate clients re-auth after
++	 * deauth; non-PMF clients keep the original migrate/delete semantics.
++	 */
++	if (pEntry && IS_ENTRY_CLIENT(pEntry)) {
++		tr_entry = &tr_ctl->tr_entry[pEntry->wcid];
++		if ((pEntry->SecConfig.PmfCfg.UsePMFConnect == TRUE) &&
++		    (tr_entry->PortSecured == WPA_802_1X_PORT_SECURED)) {
++			WdevBandIdx = HcGetBandByWdev(&pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev);
++			ChBandIdx = HcGetBandByWdev(wdev);
++			if ((WdevBandIdx != ChBandIdx) ||
++			    !RTMPEqualMemory(pAuth_info->addr1,
++					     pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.bssid,
++					     MAC_ADDR_LEN)) {
++				status_code = MLME_UNSPECIFY_FAIL;
++				MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_WARN,
++					 "PMF client cross-BSS auth rejected before state change\n");
++				goto auth_failure;
++			}
++		}
++	}
++#endif /* DOT11W_PMF_SUPPORT */
++
+ #ifdef DOT11_HE_AX
+ #ifdef WIFI_TWT_SUPPORT
+ 	/* Check and remove TWT agrt to FW for unexpectedly leaved STA before. */
+diff --git a/mt_wifi/embedded/fsm/sta_mgmt_sync.c b/mt_wifi/embedded/fsm/sta_mgmt_sync.c
+index 9b543a3..0dc16ed 100644
+--- a/mt_wifi/embedded/fsm/sta_mgmt_sync.c
++++ b/mt_wifi/embedded/fsm/sta_mgmt_sync.c
+@@ -1531,7 +1531,10 @@ static BOOLEAN sta_join_peer_response_updated(struct _RTMP_ADAPTER *pAd,
+ 			} else {
+ 				/* Calculate PMK */
+ 				/* DO not call this */
+-				SetWPAPSKKey(pAd, pProfile_SecConfig->PSK, strlen(pProfile_SecConfig->PSK), pStaCfg->MlmeAux.Ssid, pStaCfg->MlmeAux.SsidLen, pEntry_SecConfig->PMK);
++				if (SetWPAPSKKey(pAd, pProfile_SecConfig->PSK, strlen(pProfile_SecConfig->PSK), pStaCfg->MlmeAux.Ssid, pStaCfg->MlmeAux.SsidLen, pEntry_SecConfig->PMK))
++					sec_pmk_commit(pEntry_SecConfig, LEN_PMK, SEC_PMK_SOURCE_PSK);
++				else
++					sec_pmk_clear(pEntry_SecConfig);
+ 				os_move_mem(pEntry_SecConfig->Handshake.AAddr, pEntry->Addr, MAC_ADDR_LEN);
+ 				os_move_mem(pEntry_SecConfig->Handshake.SAddr, wdev->if_addr, MAC_ADDR_LEN);
+ 			}
+diff --git a/mt_wifi/embedded/include/rt_os_util.h b/mt_wifi/embedded/include/rt_os_util.h
+index 286023d..0b4e38d 100644
+--- a/mt_wifi/embedded/include/rt_os_util.h
++++ b/mt_wifi/embedded/include/rt_os_util.h
+@@ -436,6 +436,7 @@ VOID RTMP_OS_Init_Timer(
+ VOID RTMP_OS_Add_Timer(NDIS_MINIPORT_TIMER *pTimerOrg, unsigned long timeout);
+ VOID RTMP_OS_Mod_Timer(NDIS_MINIPORT_TIMER *pTimerOrg, unsigned long timeout);
+ VOID RTMP_OS_Del_Timer(NDIS_MINIPORT_TIMER *pTimerOrg, BOOLEAN *pCancelled);
++VOID RTMP_OS_Shutdown_Timer(NDIS_MINIPORT_TIMER *pTimerOrg);
+ VOID RTMP_OS_Release_Timer(NDIS_MINIPORT_TIMER *pTimerOrg);
+ 
+ BOOLEAN RTMP_OS_Alloc_Rsc(LIST_HEADER *pRscList, VOID *pRsc, UINT32 RscLen);
+diff --git a/mt_wifi/embedded/include/rtmp.h b/mt_wifi/embedded/include/rtmp.h
+index 3dcf1f4..a416134 100644
+--- a/mt_wifi/embedded/include/rtmp.h
++++ b/mt_wifi/embedded/include/rtmp.h
+@@ -10591,6 +10591,7 @@ VOID RTMPSetTimer(RALINK_TIMER_STRUCT *pTimer, ULONG Value);
+ VOID RTMPModTimer(RALINK_TIMER_STRUCT *pTimer, ULONG Value);
+ VOID RTMPCancelTimer(RALINK_TIMER_STRUCT *pTimer, BOOLEAN *pCancelled);
+ VOID RTMPReleaseTimer(RALINK_TIMER_STRUCT *pTimer, BOOLEAN *pCancelled);
++VOID RTMPShutdownTimer(RALINK_TIMER_STRUCT *pTimer);
+ VOID RTMPShowTimerList(RTMP_ADAPTER *pAd);
+ 
+ VOID RTMPEnableRxTx(RTMP_ADAPTER *pAd);
+diff --git a/mt_wifi/embedded/include/security/sae_cmm.h b/mt_wifi/embedded/include/security/sae_cmm.h
+index d0ac80d..5faefe0 100644
+--- a/mt_wifi/embedded/include/security/sae_cmm.h
++++ b/mt_wifi/embedded/include/security/sae_cmm.h
+@@ -344,6 +344,8 @@ struct __SAE_INSTANCE {
+ 	USHORT send_confirm;
+ 	USHORT last_peer_sc;
+ 	UCHAR pmk[LEN_PMK];
++	UCHAR pmkid[LEN_PMKID];
++	UCHAR pmkid_valid;
+ 	SAE_BN *peer_commit_scalar;
+ 	USHORT group;
+ 	INT8 sync;
+@@ -388,6 +390,7 @@ struct __SAE_INSTANCE {
+ 	UINT32 auth_gen;
+ 	ULONG accepted_at;
+ 	UCHAR consumed;
++	UCHAR destroying;
+ 	RALINK_TIMER_STRUCT sae_retry_timer;
+ 	/* Each instance of the protocol is identified by a tuple consisting of the local MAC address and the peer MAC address */
+ 	UCHAR own_mac[MAC_ADDR_LEN];
+diff --git a/mt_wifi/embedded/security/cmm_wpa.c b/mt_wifi/embedded/security/cmm_wpa.c
+index 04d1bd2..4b178d0 100644
+--- a/mt_wifi/embedded/security/cmm_wpa.c
++++ b/mt_wifi/embedded/security/cmm_wpa.c
+@@ -6257,13 +6257,6 @@ VOID PeerPairMsg1Action(
+ 	}
+ #ifdef MAP_R3
+ 	pSecConfig->ptk_len = len_ptk;
+-	if (IS_AKM_SAE(pSecConfig->AKMMap)) {
+-		if (len_ptk > LEN_AES_PTK)
+-			pSecConfig->pmk_len = LEN_PMK_SHA384;
+-		else
+-			pSecConfig->pmk_len = LEN_PMK;
+-	} else
+-		pSecConfig->pmk_len = LEN_PMK;
+ #endif /* MAP_R3 */
+ 
+ 	/* Update WpaState*/
+@@ -6591,13 +6584,6 @@ skip_ptk:
+ 	NdisMoveMemory(pSecConfig->PTK, PTK, ptkLen);
+ #ifdef MAP_R3
+ 	pSecConfig->ptk_len = ptkLen;
+-	if (IS_AKM_SAE(pSecConfig->AKMMap)) {
+-		if (ptkLen > LEN_AES_PTK)
+-			pSecConfig->pmk_len = LEN_PMK_SHA384;
+-		else
+-			pSecConfig->pmk_len = LEN_PMK;
+-	} else
+-		pSecConfig->pmk_len = LEN_PMK;
+ #endif /* MAP_R3 */
+ 
+ 
+diff --git a/mt_wifi/embedded/security/sae.c b/mt_wifi/embedded/security/sae.c
+index 806b175..c09db7a 100644
+--- a/mt_wifi/embedded/security/sae.c
++++ b/mt_wifi/embedded/security/sae.c
+@@ -5,6 +5,7 @@
+ #define SAE_ACCEPTED_TIMEOUT	(300 * OS_HZ)
+ 
+ static VOID delete_sae_instance_nolock(IN SAE_INSTANCE *pSaeIns);
++static VOID sae_cache_pmkid(IN SAE_INSTANCE *pSaeIns);
+ 
+ BUILD_TIMER_FUNCTION(sae_auth_retransmit);
+ 
+@@ -380,21 +381,28 @@ VOID delete_saeinstance_entry(
+ 	UINT32 i;
+ 	SAE_INSTANCE *pSaeIns = NULL;
+ 	UCHAR *bssid = NULL;
+-	UINT16 wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
++	UINT16 wtbl_max_num;
+ 	UINT32 auth_gen;
++	UINT32 found_gen = 0;
++	UCHAR own_mac[MAC_ADDR_LEN];
++	UCHAR peer_mac[MAC_ADDR_LEN];
++	BOOLEAN found = FALSE;
+ 
+ 	if (!pSaeCfg || !pEntry)
+ 		return;
+ 
++	wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
++
+ 	if (pEntry->wdev)
+ 		bssid = pEntry->wdev->bssid;
+ 
+ 	auth_gen = pEntry->SecConfig.sae_auth_gen;
+ 
++	/* Begin: find the exact instance and take destruction ownership. */
+ 	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
+ 	for (i = 0; i < wtbl_max_num; i++) {
+ 		pSaeIns = &pSaeCfg->sae_ins[i];
+-		if (pSaeIns->valid == FALSE)
++		if (pSaeIns->valid == FALSE || pSaeIns->destroying == 2)
+ 			continue;
+ 
+ 		if (!NdisEqualMemory(pSaeIns->peer_mac, pEntry->Addr, MAC_ADDR_LEN))
+@@ -406,10 +414,30 @@ VOID delete_saeinstance_entry(
+ 		if (auth_gen && pSaeIns->auth_gen != auth_gen)
+ 			continue;
+ 
+-		delete_sae_instance_nolock(pSaeIns);
++		pSaeIns->destroying = 2;
++		pSaeIns->consumed = TRUE;
++		found_gen = pSaeIns->auth_gen;
++		COPY_MAC_ADDR(own_mac, pSaeIns->own_mac);
++		COPY_MAC_ADDR(peer_mac, pSaeIns->peer_mac);
++		found = TRUE;
+ 		break;
+ 	}
+ 	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
++
++	if (!found)
++		return;
++
++	/* Quiesce outside the SAE lock. */
++	RTMPShutdownTimer(&pSaeIns->sae_retry_timer);
++
++	/* Finalize only if the same instance still owns the destruction. */
++	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
++	if (pSaeIns->valid && pSaeIns->destroying == 2 &&
++	    pSaeIns->auth_gen == found_gen &&
++	    RTMPEqualMemory(pSaeIns->own_mac, own_mac, MAC_ADDR_LEN) &&
++	    RTMPEqualMemory(pSaeIns->peer_mac, peer_mac, MAC_ADDR_LEN))
++		delete_sae_instance_nolock(pSaeIns);
++	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
+ }
+ 
+ /*******************************/
+@@ -426,20 +454,24 @@ static UCHAR delete_all_removable_sae_instance(
+ 	for (i = 0; i < wtbl_max_num; i++) {
+ 		pSaeIns = &pSaeCfg->sae_ins[i];
+ 
+-		if (pSaeCfg->sae_ins[i].valid == FALSE)
++		if (pSaeCfg->sae_ins[i].valid == FALSE ||
++		    pSaeCfg->sae_ins[i].destroying == 2)
+ 			continue;
+ 
+ 		if (pSaeIns->same_mac_ins) {
+-			if (pSaeIns->same_mac_ins->valid == TRUE) {
++			if (pSaeIns->same_mac_ins->valid == TRUE &&
++			    pSaeIns->same_mac_ins->destroying != 2) {
+ 				delete_sae_instance(pSaeIns->same_mac_ins);
+-				del_ins_cnt++;
++				if (pSaeIns->same_mac_ins->valid == FALSE)
++					del_ins_cnt++;
+ 			}
+ 			pSaeIns->same_mac_ins = NULL;
+ 		}
+ 
+-		if (pSaeIns->removable == TRUE) {
++		if (pSaeIns->removable == TRUE || pSaeIns->destroying) {
+ 			delete_sae_instance(pSaeIns);
+-			del_ins_cnt++;
++			if (pSaeIns->valid == FALSE)
++				del_ins_cnt++;
+ 		}
+ 	}
+ 
+@@ -471,7 +503,7 @@ SAE_INSTANCE *search_sae_instance(
+ 	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
+ 
+ 	for (i = 0; i < wtbl_max_num; i++) {
+-		if (pSaeCfg->sae_ins[i].valid == FALSE)
++		if (pSaeCfg->sae_ins[i].valid == FALSE || pSaeCfg->sae_ins[i].destroying)
+ 			continue;
+ 
+ 		if (RTMPEqualMemory(pSaeCfg->sae_ins[i].own_mac, own_mac, MAC_ADDR_LEN) /* ellis */
+@@ -556,9 +588,10 @@ static VOID delete_sae_instance_nolock(
+ 	IN SAE_INSTANCE *pSaeIns)
+ {
+ 	SAE_CFG *pSaeCfg = pSaeIns->pParentSaeCfg;
+-	BOOLEAN Cancelled;
+ 
+-	RTMPReleaseTimer(&pSaeIns->sae_retry_timer, &Cancelled);
++	if (!pSaeIns->valid)
++		return;
++
+ 	pSaeIns->valid = FALSE;
+ 	pSaeIns->removable = FALSE;
+ 	if (pSaeIns->group_op)
+@@ -590,6 +623,9 @@ VOID delete_sae_instance(
+ 	IN SAE_INSTANCE *pSaeIns)
+ {
+ 	SAE_CFG *pSaeCfg = NULL;
++	UCHAR own_mac[MAC_ADDR_LEN];
++	UCHAR peer_mac[MAC_ADDR_LEN];
++	UINT32 auth_gen;
+ 
+ 	MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_DEBUG,
+ 			 "==> %s()\n", __func__);
+@@ -607,10 +643,36 @@ VOID delete_sae_instance(
+ 		return;
+ 	}
+ 
++	/* Begin: take sole ownership.  Keep valid set so the slot is not
++	 * reallocated while the timer is being quiesced.
++	 */
++	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
++	if (!pSaeIns->valid || pSaeIns->destroying == 2) {
++		NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
++		return;
++	}
++	pSaeIns->destroying = 2;
++	pSaeIns->consumed = TRUE;
++	auth_gen = pSaeIns->auth_gen;
++	COPY_MAC_ADDR(own_mac, pSaeIns->own_mac);
++	COPY_MAC_ADDR(peer_mac, pSaeIns->peer_mac);
++	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
++
++	/* Quiesce: cannot call del_timer_sync() while holding the SAE lock,
++	 * because the retransmit callback may need the same lock.
++	 */
++	RTMPShutdownTimer(&pSaeIns->sae_retry_timer);
++
++	/* Finalize: the slot may have been finalized by the callback path or
++	 * another owner; only free the exact object we started with.
++	 */
+ 	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
+-	delete_sae_instance_nolock(pSaeIns);
++	if (pSaeIns->valid && pSaeIns->destroying == 2 &&
++	    pSaeIns->auth_gen == auth_gen &&
++	    RTMPEqualMemory(pSaeIns->own_mac, own_mac, MAC_ADDR_LEN) &&
++	    RTMPEqualMemory(pSaeIns->peer_mac, peer_mac, MAC_ADDR_LEN))
++		delete_sae_instance_nolock(pSaeIns);
+ 	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
+-	return;
+ }
+ 
+ UCHAR set_sae_instance_removable(
+@@ -633,7 +695,7 @@ UCHAR set_sae_instance_removable(
+ 	wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
+ 	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
+ 	for (i = 0; i < wtbl_max_num; i++) {
+-		if (pSaeCfg->sae_ins[i].valid == FALSE)
++		if (pSaeCfg->sae_ins[i].valid == FALSE || pSaeCfg->sae_ins[i].destroying)
+ 			continue;
+ 
+ 		if (RTMPEqualMemory(pSaeCfg->sae_ins[i].own_mac, own_mac, MAC_ADDR_LEN) &&
+@@ -770,17 +832,31 @@ UCHAR sae_using_anti_clogging(
+ VOID sae_set_retransmit_timer(
+ 	IN SAE_INSTANCE *pSaeIns)
+ {
++	SAE_CFG *pSaeCfg;
+ 
+-	if (pSaeIns) {
+-		if (pSaeIns->pParentSaeCfg) {
+-			RTMPSetTimer(&pSaeIns->sae_retry_timer, pSaeIns->pParentSaeCfg->dot11RSNASAERetransPeriod * 1000);
+-			MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_DEBUG, "RTMPSetTimer\n");
+-		} else
+-			MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_ERROR,
+-			"RTMPSetTimer fail!!\n");
+-	} else
++	if (!pSaeIns) {
+ 		MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_ERROR,
+ 			"pSaeIns NULL!!\n");
++		return;
++	}
++
++	pSaeCfg = pSaeIns->pParentSaeCfg;
++	if (!pSaeCfg) {
++		MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_ERROR,
++			"RTMPSetTimer fail!!\n");
++		return;
++	}
++
++	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
++	if (!pSaeIns->valid || pSaeIns->destroying ||
++	    pSaeIns->pParentSaeCfg != pSaeCfg) {
++		NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
++		return;
++	}
++	RTMPSetTimer(&pSaeIns->sae_retry_timer,
++		     pSaeCfg->dot11RSNASAERetransPeriod * 1000);
++	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
++	MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_DEBUG, "RTMPSetTimer\n");
+ }
+ 
+ 
+@@ -805,6 +881,9 @@ VOID sae_auth_retransmit(
+ 	UCHAR ret;
+ 	MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_DEBUG, "==>\n");
+ 
++	if (pSaeIns->destroying)
++		return;
++
+ 	wdev = wdev_search_by_address(pAd, pSaeIns->own_mac);
+ 	if (sae_check_big_sync(pSaeIns)) /* ellis */ {
+ 		if (wdev)
+@@ -1378,7 +1457,8 @@ UCHAR sae_handle_auth(
+ 		&& res != SAE_SILENTLY_DISCARDED)
+ 		sae_send_auth(pAd, Fr->Hdr.Addr1, Fr->Hdr.Addr2, Fr->Hdr.Addr3, AUTH_MODE_SAE, auth_seq, res, data, data_len);
+ 
+-	if (pSaeIns && pSaeIns->state == SAE_ACCEPTED) {
++	if (pSaeIns && pSaeIns->valid && !pSaeIns->destroying &&
++	    pSaeIns->state == SAE_ACCEPTED) {
+ 		store_time_log_by_tag(LOG_TIME_SAE, &pSaeIns->sae_tl);
+ 		SAE_LOG_TIME_DUMP();
+ 		ecc_point_dump_time();
+@@ -1532,6 +1612,7 @@ USHORT sae_sm_step(
+ 		SET_ACCEPTED_STATE(pSaeIns);
+ 		pSaeIns->consumed = FALSE;
+ 		NdisGetSystemUpTime(&pSaeIns->accepted_at);
++		sae_cache_pmkid(pSaeIns);
+ 		/* ellis todo: t1 (key expiry) timer shall be set, and the protocol instance shall transition to Accepted state */
+ 		/* auth done */
+ 		break;
+@@ -1576,7 +1657,19 @@ UCHAR sae_check_big_sync(
+ 			 "==> %s()\n", __func__);
+ 
+ 	if (pSaeIns->sync > DOT11RSNASAESYNC) {
+-		delete_sae_instance(pSaeIns);
++		SAE_CFG *pSaeCfg = pSaeIns->pParentSaeCfg;
++
++		if (pSaeCfg) {
++			NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
++			if (pSaeIns->valid && pSaeIns->destroying == 0) {
++				/* Do not delete from the timer callback.  Mark the
++				 * instance for deferred cleanup by a non-callback path.
++				 */
++				pSaeIns->destroying = 1;
++				pSaeIns->removable = TRUE;
++			}
++			NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
++		}
+ 		return TRUE;
+ 	}
+ 
+@@ -1585,6 +1678,33 @@ UCHAR sae_check_big_sync(
+ 	return FALSE;
+ }
+ 
++static VOID sae_cache_pmkid(
++	IN SAE_INSTANCE *pSaeIns)
++{
++	SAE_BN *tmp = NULL;
++	UINT32 len = LEN_PMKID;
++	UCHAR sae_buf[80] = {0};
++
++	pSaeIns->pmkid_valid = FALSE;
++
++	if (!pSaeIns->own_commit_scalar || !pSaeIns->peer_commit_scalar ||
++	    !pSaeIns->order)
++		return;
++
++	SAE_BN_INIT(&tmp);
++	if (!tmp)
++		return;
++
++	SAE_BN_MOD_ADD_QUICK(pSaeIns->own_commit_scalar,
++			     pSaeIns->peer_commit_scalar,
++			     pSaeIns->order, &tmp);
++	SAE_BN_BI2BIN_WITH_PAD(tmp, sae_buf, &len, pSaeIns->prime_len);
++	SAE_BN_FREE(&tmp);
++
++	NdisMoveMemory(pSaeIns->pmkid, sae_buf, LEN_PMKID);
++	pSaeIns->pmkid_valid = TRUE;
++}
++
+ UCHAR sae_get_pmk_cache(
+ 	IN SAE_CFG *pSaeCfg,
+ 	IN UCHAR *own_mac,
+@@ -1592,63 +1712,52 @@ UCHAR sae_get_pmk_cache(
+ 	OUT UCHAR *pmkid,
+ 	OUT UCHAR *pmk)
+ {
+-	/* PMKID = L((commit-scalar + peer-commit-scalar) mod r, 0, 128) */
+-	SAE_BN *tmp = NULL;
+-	UINT32 len = LEN_PMKID;
+-	SAE_INSTANCE *pSaeIns = search_sae_instance(pSaeCfg, own_mac, peer_mac);
+-	UCHAR sae_buf[80];
++	SAE_INSTANCE *pSaeIns = NULL;
++	UINT32 i;
++	UINT16 wtbl_max_num = 0;
++	ULONG now = 0;
++	BOOLEAN found = FALSE;
+ 
+-	if (pSaeIns == NULL) {
+-		MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_INFO,
+-			 "%s(): pSaeIns not found\n", __func__);
++	if (!pSaeCfg || !own_mac || !peer_mac)
+ 		return FALSE;
+-	}
+ 
+-	if (pSaeIns->consumed) {
+-		MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_INFO,
+-			 "%s(): instance already consumed\n", __func__);
+-		return FALSE;
+-	}
++	wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
++	NdisGetSystemUpTime(&now);
+ 
+-	if (pSaeIns->accepted_at) {
+-		ULONG now = 0;
++	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
++	for (i = 0; i < wtbl_max_num; i++) {
++		pSaeIns = &pSaeCfg->sae_ins[i];
++		if (pSaeIns->valid == FALSE || pSaeIns->destroying)
++			continue;
+ 
+-		NdisGetSystemUpTime(&now);
+-		if ((now - pSaeIns->accepted_at) > SAE_ACCEPTED_TIMEOUT) {
+-			MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_INFO,
+-				 "%s(): accepted instance expired\n", __func__);
+-			return FALSE;
+-		}
+-	}
++		if (!RTMPEqualMemory(pSaeIns->own_mac, own_mac, MAC_ADDR_LEN) ||
++		    !RTMPEqualMemory(pSaeIns->peer_mac, peer_mac, MAC_ADDR_LEN))
++			continue;
+ 
+-	if (!RTMPEqualMemory(pSaeIns->bssid, own_mac, MAC_ADDR_LEN) &&
+-	    !RTMPEqualMemory(pSaeIns->bssid, peer_mac, MAC_ADDR_LEN)) {
+-		MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_ERROR,
+-			 "%s(): instance belongs to another BSS\n", __func__);
+-		return FALSE;
+-	}
++		if (pSaeIns->state != SAE_ACCEPTED || pSaeIns->consumed ||
++		    !pSaeIns->pmkid_valid)
++			break;
+ 
+-	if (pSaeIns->state != SAE_ACCEPTED
+-		|| !pSaeIns->own_commit_scalar
+-		|| !pSaeIns->peer_commit_scalar) {
+-		MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_ERROR,
+-			 "get pmkid fail\n");
+-		return FALSE;
+-	}
++		if (pSaeIns->accepted_at &&
++		    ((now - pSaeIns->accepted_at) > SAE_ACCEPTED_TIMEOUT))
++			break;
+ 
+-	if (pmkid) {
+-		SAE_BN_INIT(&tmp);
++		if (!RTMPEqualMemory(pSaeIns->bssid, own_mac, MAC_ADDR_LEN) &&
++		    !RTMPEqualMemory(pSaeIns->bssid, peer_mac, MAC_ADDR_LEN))
++			break;
+ 
+-		SAE_BN_MOD_ADD_QUICK(pSaeIns->own_commit_scalar, pSaeIns->peer_commit_scalar, pSaeIns->order, &tmp);
+-		SAE_BN_BI2BIN_WITH_PAD(tmp, sae_buf, &len, pSaeIns->prime_len);
+-		SAE_BN_FREE(&tmp);
+-		NdisMoveMemory(pmkid, sae_buf, LEN_PMKID);
+-	}
++		if (pmkid)
++			NdisMoveMemory(pmkid, pSaeIns->pmkid, LEN_PMKID);
++
++		if (pmk)
++			NdisMoveMemory(pmk, pSaeIns->pmk, LEN_PMK);
+ 
+-	if (pmk)
+-		NdisMoveMemory(pmk, pSaeIns->pmk, LEN_PMK);
++		found = TRUE;
++		break;
++	}
++	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
+ 
+-	return TRUE;
++	return found;
+ }
+ 
+ BOOLEAN sae_get_pmk_for_assoc(
+@@ -1673,7 +1782,7 @@ BOOLEAN sae_get_pmk_for_assoc(
+ 	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
+ 	for (i = 0; i < wtbl_max_num; i++) {
+ 		pSaeIns = &pSaeCfg->sae_ins[i];
+-		if (pSaeIns->valid == FALSE)
++		if (pSaeIns->valid == FALSE || pSaeIns->destroying)
+ 			continue;
+ 
+ 		if (RTMPEqualMemory(pSaeIns->own_mac, own_mac, MAC_ADDR_LEN) &&
+@@ -1691,6 +1800,7 @@ BOOLEAN sae_get_pmk_for_assoc(
+ 
+ 	if (pSaeIns && pSaeIns->valid &&
+ 	    pSaeIns->state == SAE_ACCEPTED && !pSaeIns->consumed &&
++	    !pSaeIns->destroying &&
+ 	    (!pSaeIns->accepted_at ||
+ 	     ((now - pSaeIns->accepted_at) <= SAE_ACCEPTED_TIMEOUT))) {
+ 		if (pmk)
+diff --git a/mt_wifi/os/linux/rt_linux.c b/mt_wifi/os/linux/rt_linux.c
+index 662e11c..858d855 100644
+--- a/mt_wifi/os/linux/rt_linux.c
++++ b/mt_wifi/os/linux/rt_linux.c
+@@ -3397,6 +3397,17 @@ VOID RTMP_OS_Del_Timer(NDIS_MINIPORT_TIMER *pTimerOrg, BOOLEAN *pCancelled)
+ }
+ 
+ 
++VOID RTMP_OS_Shutdown_Timer(NDIS_MINIPORT_TIMER *pTimerOrg)
++{
++	OS_NDIS_MINIPORT_TIMER *pTimer;
++
++	pTimer = (OS_NDIS_MINIPORT_TIMER *) (pTimerOrg->pContent);
++
++	if (pTimer)
++		del_timer_sync(pTimer);
++}
++
++
+ VOID RTMP_OS_Release_Timer(NDIS_MINIPORT_TIMER *pTimerOrg)
+ {
+ 	OS_NDIS_MINIPORT_TIMER *pTimer;
+@@ -5148,6 +5159,12 @@ VOID RTMP_OS_Del_Timer(NDIS_MINIPORT_TIMER *pTimerOrg, BOOLEAN *pCancelled)
+ }
+ 
+ 
++VOID RTMP_OS_Shutdown_Timer(NDIS_MINIPORT_TIMER *pTimerOrg)
++{
++	del_timer_sync(pTimerOrg);
++}
++
++
+ VOID RTMP_OS_Release_Timer(NDIS_MINIPORT_TIMER *pTimerOrg)
+ {
+ 	__RTMP_OS_Release_Timer(pTimerOrg);
