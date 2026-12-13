@@ -70,6 +70,30 @@
 - 观察：`.148` 运行 `/root/accept-soak.sh`，每 5 分钟记录内存/load/Oops/
   RCU/deinit/status53。
 
+## 四台扩大验证
+
+2026-12-14 05:05–05:30 用同一 `25.12-accept-delta` 基线构建并刷入四台：
+
+| 设备 | 镜像 SHA-256 | 版本 |
+|---|---|---|
+| `.148` 256M | `c490ea46…` | `r0+24-7930dd128d` |
+| `.146` 128M | `4c8ef9d0…` | 同上 |
+| `.144` Me 256M | `cefe6dde…` | 同上 |
+| `.149` WR30U stock | `31be17bc…` | 同上 |
+
+四台 `mt_wifi.ko` 均含 `SAE deinit waiting: total=%u`。`.146/.144/.149`
+刷后 SSID/DNS 正常；`.149` 作 STA 对 `.148` 再测 5 轮快速重连 5/5。
+`.148` 已切到 set 构建镜像并重新开始 soak。
+
+测试发布：
+
+```text
+Build release: https://github.com/kaiwater/immortalwrt-mt798x-build/releases/tag/test-20261214-sae-accept
+Source tag:    test-accept-9001-20261214 -> 93ea9a98
+```
+
+release 标记为 prerelease，附四台 sysupgrade 和 `sha256sums`。
+
 ## 构建注意（已踩坑）
 
 mt_wifi patch 改变后，仅 `make package/.../compile` 不足以保证镜像使用新 ko：
