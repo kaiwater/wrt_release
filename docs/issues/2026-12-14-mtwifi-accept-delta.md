@@ -55,8 +55,39 @@
 ## 验证状态
 
 - `clean` + `prepare` + 编译通过（AP/STA/APCLI 同一构建）。
-- GPT 复审后有条件允许 `.148` 普通 AP 单机测试；镜像构建中/待刷机。
-- 回滚基线：当前 `.148` 的上游 `b011f5a826` 镜像。
+- GPT 复审后有条件允许 `.148` 普通 AP 单机测试。
+- `.148` 已刷入 `r0+24-7930dd128d`（镜像 `9a356578…`），`mt_wifi.ko` 含
+  `SAE deinit waiting: total=%u` 新代码。
+- 首轮测试：
+  - WPA3-SAE 首次关联成功；
+  - `.149` 作 STA 连续 15 轮快速重连 15/15 成功，4-way 16 次；
+  - `wifi reload` 3/3 成功，STA 自动回连；
+  - 正常重启后 STA 自动回连；
+  - 2.4G WPA2/WPA3 mixed 关联 3/3 成功；
+  - 无 Oops/BUG/soft lockup/RCU，`SAE deinit waiting` 0 次；
+  - 一次 `status 53` 仍来自 Apple 客户端 `58:b6:23:77:eb:d3` 的旧 PMKID。
+- 回滚基线：上游 `b011f5a826` 镜像 `bbada88e…`（已实测可回滚）。
+- 观察：`.148` 运行 `/root/accept-soak.sh`，每 5 分钟记录内存/load/Oops/
+  RCU/deinit/status53。
+
+## 构建注意（已踩坑）
+
+mt_wifi patch 改变后，仅 `make package/.../compile` 不足以保证镜像使用新 ko：
+一次 03:36 的镜像虽然日志显示新 commit，rootfs 仍打进了旧的
+`kmod-mt_wifi` apk / 旧 `target-dir`。正确流程：
+
+```sh
+make package/mtk/drivers/mt_wifi/clean
+rm -rf build_dir/target-*/linux-mediatek_filogic/target-dir-* \
+       build_dir/target-*/root-mediatek
+rm -f bin/targets/mediatek/filogic/packages/kmod-mt_wifi-*.apk
+rm -f bin/targets/mediatek/filogic/*rax3000m-256m*squashfs*
+make package/mtk/drivers/mt_wifi/compile
+make -j6
+```
+
+刷机后必须用 `strings mt_wifi.ko | grep "SAE deinit"` 或
+`DISTRIB_REVISION` 确认真实代码版本。
 - 生命周期测试计划：SAE 新认证 10 次、快速重连 15–30 次、AP/STA 重启、
   关联未完成离开、ACCEPTED 超时、双频/多 BSS、reload、48–72 小时挂机；
   另记录实例创建/释放计数、destroying 数量、重复销毁。
