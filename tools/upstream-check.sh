@@ -44,8 +44,11 @@ command -v "$GH" >/dev/null 2>&1 || die "需要 gh CLI"
 "$GH" auth status >/dev/null 2>&1 || die "gh 未登录，先执行 gh auth login"
 
 latest_release_for() { # model-substring
-	"$GH" release list -R "$REL_REPO" --limit 100 --json tagName,createdAt \
-		--jq '.[] | [.tagName,.createdAt] | @tsv' |
+	# 按 publishedAt 排序：多个 tag 可能指向同一个构建仓库 commit，
+	# 此时 createdAt 相同，不能用来判断哪次 release 更新。
+	"$GH" release list -R "$REL_REPO" --limit 100 --json tagName,isDraft,publishedAt,createdAt \
+		--jq '.[] | select(.isDraft|not) | [.tagName, (.publishedAt // .createdAt)] | @tsv' |
+		sort -t "$(printf '\t')" -k2,2r |
 		awk -v m="$1" 'index($1, m) { print $1; exit }'
 }
 
@@ -85,7 +88,7 @@ release_upstream() { # tag -> "<owner/repo>\t<branch>"（从 release 正文的 U
 }
 
 release_date() { # tag -> YYYY-MM-DD
-	"$GH" release view "$1" -R "$REL_REPO" --json createdAt --jq '.createdAt' 2>/dev/null |
+	"$GH" release view "$1" -R "$REL_REPO" --json publishedAt,createdAt --jq '(.publishedAt // .createdAt)' 2>/dev/null |
 		cut -c1-10
 }
 
@@ -107,11 +110,11 @@ fallback_row() { # key -> repo<TAB>branch<TAB>sha（release 不存在时使用�
 	awk -F'\t' -v k="$1" '$1 == k { print $2 "\t" $3 "\t" $4; exit }' "$BASELINE_FALLBACK"
 }
 
-latest_release_any() { # repo <TAB> tag <TAB> createdAt, newest first
+latest_release_any() { # repo <TAB> tag <TAB> publishedAt, newest first
 	local repo
 	for repo in "$BUILD_REPO" "$LEGACY_REPO"; do
-		"$GH" release list -R "$repo" --limit 100 --json tagName,createdAt \
-			--jq '.[] | [.tagName,.createdAt] | @tsv' 2>/dev/null |
+		"$GH" release list -R "$repo" --limit 100 --json tagName,isDraft,publishedAt,createdAt \
+			--jq '.[] | select(.isDraft|not) | [.tagName, (.publishedAt // .createdAt)] | @tsv' 2>/dev/null |
 			while IFS=$'\t' read -r tag created; do
 				[ -n "${tag:-}" ] || continue
 				printf '%s\t%s\t%s\n' "$repo" "$tag" "$created"

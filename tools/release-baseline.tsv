@@ -50,3 +50,4 @@ kaiwater/wrt_release	26.12.11_06.46.38_aliyun_ap8220_libwrt	66866639e6e5	LibWrt 
 kaiwater/wrt_release	26.12.11_07.02.23_aliyun_ap8220_2g_libwrt	66866639e6e5	LibWrt 25.12-nss, kernel 6.12.121, mac80211 6.18.67, base tools, AP8220 2G, OpenClash geo
 kaiwater/wrt_release	26.12.11_07.23.39_jdcloud_ipq60xx_libwrt	66866639e6e5	LibWrt 25.12-nss, kernel 6.12.121, mac80211 6.18.67, base tools, AX6600, OpenClash geo
 kaiwater/wrt_release	26.12.11_07.54.38_xiaomi_ax3600_libwrt	66866639e6e5	LibWrt 25.12-nss, kernel 6.12.121, mac80211 6.18.67, base tools, AX3600
+kaiwater/immortalwrt-mt798x-build	build-20261213-5	b011f5a826ec18711c73898ed00b5c1b6232d365	chasey 042-056 security baseline; local build 6f52f74 (256M/uboot/dropbear/8001)
