@@ -1,0 +1,14 @@
+diff --git a/mt_wifi/embedded/ap/ap_data.c b/mt_wifi/embedded/ap/ap_data.c
+index f26a081..d8c33c0 100644
+--- a/mt_wifi/embedded/ap/ap_data.c
++++ b/mt_wifi/embedded/ap/ap_data.c
+@@ -3736,6 +3736,9 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRxBlk)
+ 					&& !IS_ENTRY_MONITOR(pMovedEntry)
+ #endif /* AIR_MONITOR */
+ 					&& IS_ENTRY_CLIENT(pMovedEntry)
++#ifdef DOT11W_PMF_SUPPORT
++					&& (pMovedEntry->SecConfig.PmfCfg.UsePMFConnect == FALSE)
++#endif /* DOT11W_PMF_SUPPORT */
+ 			) {
+ 				/*
+ 				MTWF_LOG(DBG_CAT_ALL, DBG_SUBCAT_ALL, DBG_LVL_OFF,

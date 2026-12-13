@@ -1,0 +1,70 @@
+diff --git a/mt_wifi/embedded/include/security/sae.h b/mt_wifi/embedded/include/security/sae.h
+index ac91756..9d8e94c 100644
+--- a/mt_wifi/embedded/include/security/sae.h
++++ b/mt_wifi/embedded/include/security/sae.h
+@@ -68,7 +68,8 @@ VOID delete_sae_instance(
+ UCHAR set_sae_instance_removable(
+ 	IN SAE_CFG * pSaeCfg,
+ 	IN UCHAR *own_mac,
+-	IN UCHAR *peer_mac);
++	IN UCHAR *peer_mac,
++	IN UINT32 auth_gen);
+ 
+ VOID sae_ins_init(
+ 	IN RTMP_ADAPTER * pAd,
+diff --git a/mt_wifi/embedded/security/cmm_wpa.c b/mt_wifi/embedded/security/cmm_wpa.c
+index c7671f1..04d1bd2 100644
+--- a/mt_wifi/embedded/security/cmm_wpa.c
++++ b/mt_wifi/embedded/security/cmm_wpa.c
+@@ -5833,7 +5833,8 @@ VOID WPABuildPairMsg4(
+ 
+ #ifdef DOT11_SAE_SUPPORT
+ 	if (IS_AKM_WPA3PSK(pSecConfig->AKMMap))
+-		set_sae_instance_removable(&pAd->SaeCfg, pSecConfig->Handshake.SAddr, pSecConfig->Handshake.AAddr);
++		set_sae_instance_removable(&pAd->SaeCfg, pSecConfig->Handshake.SAddr, pSecConfig->Handshake.AAddr,
++					   pSecConfig->sae_auth_gen);
+ #endif
+ 
+ 	MTWF_DBG(pAd, DBG_CAT_SEC, DBG_SUBCAT_ALL, DBG_LVL_NOTICE, "<=== send Msg4 of 4-way\n");
+@@ -6955,7 +6956,8 @@ VOID PeerPairMsg4Action(
+ #endif /* DOT1X_SUPPORT */
+ #ifdef DOT11_SAE_SUPPORT
+ 			else if (IS_AKM_WPA3PSK(pSecConfig->AKMMap))
+-				set_sae_instance_removable(&pAd->SaeCfg, pSecConfig->Handshake.AAddr, pSecConfig->Handshake.SAddr);
++				set_sae_instance_removable(&pAd->SaeCfg, pSecConfig->Handshake.AAddr, pSecConfig->Handshake.SAddr,
++							   pSecConfig->sae_auth_gen);
+ #endif
+ #ifdef CONFIG_OWE_SUPPORT
+ 			else if (IS_AKM_OWE(pSecConfig->AKMMap)) {
+diff --git a/mt_wifi/embedded/security/sae.c b/mt_wifi/embedded/security/sae.c
+index 38e9647..806b175 100644
+--- a/mt_wifi/embedded/security/sae.c
++++ b/mt_wifi/embedded/security/sae.c
+@@ -616,7 +616,8 @@ VOID delete_sae_instance(
+ UCHAR set_sae_instance_removable(
+ 	IN SAE_CFG *pSaeCfg,
+ 	IN UCHAR *own_mac,
+-	IN UCHAR *peer_mac)
++	IN UCHAR *peer_mac,
++	IN UINT32 auth_gen)
+ {
+ 	SAE_INSTANCE *pSaeIns = NULL;
+ 	UINT32 i;
+@@ -626,7 +627,7 @@ UCHAR set_sae_instance_removable(
+ 			 "%s:OM="MACSTR", PM="MACSTR"\n",
+ 			 __func__, MAC2STR(own_mac), MAC2STR(peer_mac));
+ 
+-	if (!pSaeCfg || !own_mac || !peer_mac)
++	if (!pSaeCfg || !own_mac || !peer_mac || auth_gen == 0)
+ 		return FALSE;
+ 
+ 	wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
+@@ -637,6 +638,8 @@ UCHAR set_sae_instance_removable(
+ 
+ 		if (RTMPEqualMemory(pSaeCfg->sae_ins[i].own_mac, own_mac, MAC_ADDR_LEN) &&
+ 		    RTMPEqualMemory(pSaeCfg->sae_ins[i].peer_mac, peer_mac, MAC_ADDR_LEN)) {
++			if (auth_gen && pSaeCfg->sae_ins[i].auth_gen != auth_gen)
++				continue;
+ 			pSaeIns = &pSaeCfg->sae_ins[i];
+ 			break;
+ 		}

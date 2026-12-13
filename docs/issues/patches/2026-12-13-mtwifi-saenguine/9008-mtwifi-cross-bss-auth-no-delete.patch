@@ -1,0 +1,25 @@
+diff --git a/mt_wifi/embedded/fsm/ap_mgmt_auth.c b/mt_wifi/embedded/fsm/ap_mgmt_auth.c
+index 1d73e72..904f36e 100644
+--- a/mt_wifi/embedded/fsm/ap_mgmt_auth.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_auth.c
+@@ -723,15 +723,14 @@ VOID ap_peer_auth_req_at_idle_action(RTMP_ADAPTER *pAd, MLME_QUEUE_ELEM *Elem)
+ 		ChBandIdx = HcGetBandByWdev(wdev);
+ 		if (WdevBandIdx != ChBandIdx) {
+ 			MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+-				"wcid%d exist in Band%d but Recv Band%d, CH%d => SKIP\n",
++				"wcid%d exist in Band%d but Recv Band%d, CH%d => SKIP (no delete)\n",
+ 				pEntry->wcid, WdevBandIdx, ChBandIdx, Elem->Channel);
+-			MacTableDeleteEntry(pAd, pEntry->wcid, pEntry->Addr);
+-			pEntry = NULL;
++			goto auth_failure;
+ 		} else if (!RTMPEqualMemory(pAuth_info->addr1,
+ 			pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.bssid, MAC_ADDR_LEN)) {
+-			MacTableDeleteEntry(pAd, pEntry->wcid, pEntry->Addr);
+-			pEntry = NULL;
+-			MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_WARN, "AUTH - Bssid does not match\n");
++			MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_WARN,
++				 "AUTH - Bssid does not match, reject (no delete)\n");
++			goto auth_failure;
+ #ifdef MBO_SUPPORT
+ 			is_mbo_bndstr_sta = 1;
+ #endif /* MBO_SUPPORT */
