@@ -72,11 +72,11 @@ GPT 结论：不能只把 `RTMPReleaseTimer()` 移到锁外。
 
 ## 实机验证（.148）
 
-R3 镜像：
+R3 镜像（含 9009v2）：
 
 ```text
-sha256  1e5003920a7065ade468c8dc2afc37e6cfc4dc763d7fc47ded3008d1a4852df8
-mt_wifi.ko 43fb429555e5f49fe4f88c46aa253b536d2519e63f8129ab6a5a9bad83a321fe
+sha256  b57dd5f60223ab45153998dc31faff803c6492843a7d6281502776377abd6f06
+mt_wifi.ko 8c9ca13a4f22cb3657607af3f8203f1fd7b2864321f5d7110b2a8b57df3b5246
 版本 r0-e773c38 20261213 142020（r0+10-5636de09df）
 ```
 
@@ -94,7 +94,9 @@ mt_wifi.ko 43fb429555e5f49fe4f88c46aa253b536d2519e63f8129ab6a5a9bad83a321fe
 | R2/R3 错误日志 | 无 `PMK is not valid` / `OWE DH` 丢弃 |
 | GTK Rekey | 4 小时运行，多客户端经历 3+ 轮 rekey，KeyId 1/2 交替，客户端未掉线 |
 
-未覆盖：9008v2 的 PMF 跨 BSS/band 异常 auth 实网用例、9009 的 A4/MWDS 用例（当前无对应配置）。
+未覆盖：9008v2 的 PMF 跨 BSS/band 异常 auth 实网用例、9009v2 的 A4/MWDS 用例（当前无对应配置）。
+
+9009v2 合入后的最终镜像再次做了 WPA3-SAE 接入与数据面验证，正常；A4 路径本身在当前 fleet 不可达，按源码/编译验证。
 
 ## 回归边界
 
