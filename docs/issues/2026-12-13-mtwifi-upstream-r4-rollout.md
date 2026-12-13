@@ -57,6 +57,18 @@ SAE 并连上。属于 PMKSA 在 AP 重启后的正常失效回退，测试 STA 
 
 `.148` 仍在 `/root/up-soak.log` 每 5 分钟记录内存/load/Oops/RCU。
 
+## 发布
+
+已发布到 `kaiwater/immortalwrt-mt798x-build`：
+
+```text
+build-20261213-5
+https://github.com/kaiwater/immortalwrt-mt798x-build/releases/tag/build-20261213-5
+```
+
+资产：四台 sysupgrade 镜像 + `sha256sums`。release note 同时列出上游 042–056
+各项安全变更。本次未上传 initramfs/recovery 和 uboot/preloader。
+
 ## 待观察
 
 - 上游 055 的 SAE 实例删除/过期路径（回调内删除、timer 生命周期）继续观察；
