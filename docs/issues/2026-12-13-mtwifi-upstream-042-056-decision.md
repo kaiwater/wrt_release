@@ -44,30 +44,54 @@ GPT 对照两份全量 patch（上游 042–056、我们的 v5）后结论：
 
 ## 本地 rebase
 
-Lima 新分支：
+fork 分支 `25.12-upstream-security`（与 Lima 构建树完全一致）：
 
 ```text
-25.12-upstream-r4
+6f52f74ec1  local: 256M board support, uboot, dropbear and 8001 temperature proc
 b011f5a826  mtk: mt_wifi: defer IAPP updates until port authorization
-47fe633db9  local: rebase on chasey 25.12 upstream 042-056; keep 256M/uboot/dropbear and 057 temperature proc
 ```
+
+tag：
+
+- `upstream-security-20261213` → `6f52f74ec1`
+- `r2-r3-v5-archive` → `0ee21a34`（v5 封存）
+
+本地树 SHA `479ec8906b95acf5893eb9941e759669d6522d59`，与 fork 分支一致。
 
 保留的本地非安全改动：
 
 - RAX3000M 256M / RAX3000Me 256M 的 filogic/uboot/DTS
 - dropbear 0009–0012
-- `057-add-temperature-proc.patch`（原本地 042，重编号避开上游 042）
+- `8001-add-temperature-proc.patch`（原本地 042，先改 057，最终用 8001 与上游编号分开）
 - 构建脚本/defconfig 不变
 
 ## v5 的状态
 
-- 本地 v5 镜像已编译（21:44），但**不刷入**。
-- fork `25.12-R2` 仍保留 v3/v5 记录，标签 `r3-v3-audited-20261213`；v5 作为对照分支，不再推进。
-- 四台设备当前 R3 镜像不含 v5/9016。
+- 本地 v5 镜像已编译（21:44），但**未刷入**。
+- fork `25.12-R2` 保留 v3/v5 记录，tag `r2-r3-v5-archive`；v5 作为对照分支，不再推进。
+- 四台设备当前 R3 镜像不含 v5/9016/9017。
+
+## .148 上游镜像实测（2026-12-13 22:10–22:30）
+
+镜像 `3c90f1dd…`，版本 `r22+1-b011f5a826`，`mt_wifi.ko` `c692c8a2…`。
+
+| 项目 | 结果 |
+|---|---|
+| 16 个上游 patch 应用 + 编译 | 通过 |
+| 双频 4 SSID / DNS / OpenClash / DAT | 正常 |
+| `wifi reload` | 4 SSID 全部恢复，无 Oops |
+| 重启 | 正常回连，5G HE160 恢复 |
+| WPA3-SAE 冷启动首连（.149 STA） | 一次成功，DHCP + ping 正常 |
+| 连续 3 轮 STA down/up | 全部一次成功，4-way 正常 |
+| Oops / BUG / panic / soft lockup | 无 |
+
+关于首次观察到的 `invalid status code(53)`：复查日志确认来源是 Apple 客户端
+`58:b6:23:77:eb:d3`，不是测试 STA。AP 重启后客户端携带旧 PMKID 关联被以
+status 53（Invalid PMKID）拒绝，随后客户端回退完整 SAE 并重新连上。属于
+AP 重启后的正常 PMKSA 失效回退，不作为上游 047/055 缺陷。
 
 ## 下一步
 
-1. 构建上游 042–056 的 `.148` 256M 镜像。
-2. 刷 `.148`，重点验证 WPA3-SAE 接入/重连、PMKSA、reload、重启、GTK rekey、内存/RCU/soft lockup。
-3. 若通过，再考虑其余三台切上游基线。
-4. 上游 055 的 SAE 回调删除路径仍需结合实机观察；若有问题，再评估是否补我们 v5 的 destroying 方案。
+1. `.148` 继续挂机观察（`/root/up-soak.log` 每 5 分钟记录内存/load/Oops/RCU）。
+2. 观察期通过后，用同一 `25.12-upstream-security` 基线构建 `.146/.144/.149` 镜像。
+3. 上游 055 的 SAE 回调删除路径继续结合实机观察；只有出现卡死/timer 异常时才补 v5 的 destroying 方案。
