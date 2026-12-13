@@ -441,7 +441,7 @@ index 1f460f5..c3df282 100644
  #ifdef CONFIG_OWE_SUPPORT
  			else if (IS_AKM_OWE(pSecConfig->AKMMap)) {
 diff --git a/mt_wifi/embedded/security/sae.c b/mt_wifi/embedded/security/sae.c
-index 6586887..c2918b0 100644
+index 6586887..27dc6cb 100644
 --- a/mt_wifi/embedded/security/sae.c
 +++ b/mt_wifi/embedded/security/sae.c
 @@ -2,8 +2,18 @@
@@ -472,11 +472,12 @@ index 6586887..c2918b0 100644
  	pSaeCfg->sae_anti_clogging_threshold = 8;
  	pSaeCfg->k_iteration_var = 40;
  	pSaeCfg->last_token_key_time = 0;
-@@ -354,16 +366,36 @@ VOID sae_cfg_deinit(
+@@ -354,16 +366,40 @@ VOID sae_cfg_deinit(
  	IN SAE_CFG * pSaeCfg)
  {
  	UINT32 i;
 +	UINT32 rounds = 0;
++	UINT32 remaining = 0;
  	UINT16 wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
  
 +	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
@@ -484,7 +485,13 @@ index 6586887..c2918b0 100644
 +	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
 +
 +	/* Process context: stop new work, then wait for every owner to finish. */
-+	while (pSaeCfg->total_ins != 0) {
++	for (;;) {
++		NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
++		remaining = pSaeCfg->total_ins;
++		NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
++		if (remaining == 0)
++			break;
++
 +		for (i = 0; i < wtbl_max_num; i++) {
 +			if (!pSaeCfg->sae_ins[i].valid)
 +				continue;
@@ -494,12 +501,9 @@ index 6586887..c2918b0 100644
 +		}
 +		sae_reap_pending(pSaeCfg, wtbl_max_num);
 +
-+		if (pSaeCfg->total_ins == 0)
-+			break;
-+
 +		if ((rounds++ % 1000) == 0)
 +			MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_ERROR,
-+				 "SAE deinit waiting for %u instances\n", pSaeCfg->total_ins);
++				 "SAE deinit waiting: total=%u\n", remaining);
 +		msleep(1);
 +	}
 +
@@ -514,7 +518,7 @@ index 6586887..c2918b0 100644
  }
  /***************************************/
  /*sae_instance delete when no data idle
-@@ -374,53 +406,184 @@ VOID delete_saeinstance_entry(
+@@ -374,53 +410,151 @@ VOID delete_saeinstance_entry(
  	IN MAC_TABLE_ENTRY * pEntry)
  {
  	UINT32 i;
@@ -525,11 +529,11 @@ index 6586887..c2918b0 100644
 +
 +	if (!pSaeCfg || !pEntry || !pEntry->wdev)
 +		return;
- 
++
 +	auth_gen = pEntry->SecConfig.sae_auth_gen;
 +	if (!auth_gen)
 +		return;
-+
+ 
 +	wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
 +
 +	/* Called from MacTableMaintenance(), i.e. the MLME periodic timer
@@ -564,46 +568,6 @@ index 6586887..c2918b0 100644
  /*******************************/
  /* sae insntance operation related api*/
  /*******************************/
-+
-+/* Take ownership of one candidate and free it in process context. */
-+static UCHAR sae_take_and_free(
-+	IN SAE_CFG *pSaeCfg,
-+	IN SAE_INSTANCE *pSaeIns)
-+{
-+	UINT32 auth_gen;
-+	UCHAR own_mac[MAC_ADDR_LEN];
-+	UCHAR peer_mac[MAC_ADDR_LEN];
-+
-+	if (!pSaeCfg || !pSaeIns)
-+		return 0;
-+
-+	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
-+	if (!pSaeIns->valid || pSaeIns->destroying == 2) {
-+		NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
-+		return 0;
-+	}
-+	pSaeIns->destroying = 2;
-+	pSaeIns->consumed = TRUE;
-+	auth_gen = pSaeIns->auth_gen;
-+	COPY_MAC_ADDR(own_mac, pSaeIns->own_mac);
-+	COPY_MAC_ADDR(peer_mac, pSaeIns->peer_mac);
-+	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
-+
-+	RTMPShutdownTimer(&pSaeIns->sae_retry_timer);
-+
-+	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
-+	if (pSaeIns->valid && pSaeIns->destroying == 2 &&
-+	    pSaeIns->auth_gen == auth_gen &&
-+	    RTMPEqualMemory(pSaeIns->own_mac, own_mac, MAC_ADDR_LEN) &&
-+	    RTMPEqualMemory(pSaeIns->peer_mac, peer_mac, MAC_ADDR_LEN))
-+		sae_free_instance_locked(pSaeIns);
-+	else {
-+		NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
-+		return 0;
-+	}
-+	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
-+	return 1;
-+}
 +
 +/* Request reclamation for a pointer previously returned by search. */
 +
@@ -668,50 +632,54 @@ index 6586887..c2918b0 100644
  {
  	UINT32 i;
 -	SAE_INSTANCE *pSaeIns = NULL;
-+	SAE_INSTANCE *pSaeIns;
-+	SAE_INSTANCE *candidate;
++	UINT32 auth_gen;
  	UINT32 del_ins_cnt = 0;
++	UCHAR own_mac[MAC_ADDR_LEN];
++	UCHAR peer_mac[MAC_ADDR_LEN];
++	SAE_INSTANCE *pSaeIns;
  	UINT16 wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
  
--	for (i = 0; i < wtbl_max_num; i++) {
--		pSaeIns = &pSaeCfg->sae_ins[i];
 +	/* Reclaim instances explicitly marked by timer callbacks first. */
 +	del_ins_cnt += sae_reap_pending(pSaeCfg, wtbl_max_num);
++
+ 	for (i = 0; i < wtbl_max_num; i++) {
+ 		pSaeIns = &pSaeCfg->sae_ins[i];
  
 -		if (pSaeCfg->sae_ins[i].valid == FALSE)
--			continue;
-+	for (i = 0; i < wtbl_max_num; i++) {
-+		candidate = NULL;
- 
++		/* Eligibility and ownership are taken in one critical section. */
++		NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
++		if (!pSaeIns->valid || pSaeIns->destroying ||
++		    !(pSaeIns->removable || pSaeIns->consumed)) {
++			NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
+ 			continue;
+-
 -		if (pSaeIns->same_mac_ins) {
 -			if (pSaeIns->same_mac_ins->valid == TRUE) {
 -				delete_sae_instance(pSaeIns->same_mac_ins);
 -				del_ins_cnt++;
-+		NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
-+		pSaeIns = &pSaeCfg->sae_ins[i];
-+		if (pSaeIns->valid && pSaeIns->destroying != 2) {
-+			if (pSaeIns->same_mac_ins) {
-+				SAE_INSTANCE *same = pSaeIns->same_mac_ins;
-+
-+				if (same->valid && same->destroying != 2 &&
-+				    (same->removable || same->destroying == 1))
-+					candidate = same;
-+				if (!same->valid || candidate == same)
-+					pSaeIns->same_mac_ins = NULL;
- 			}
+-			}
 -			pSaeIns->same_mac_ins = NULL;
-+			if (!candidate &&
-+			    (pSaeIns->removable || pSaeIns->destroying == 1))
-+				candidate = pSaeIns;
  		}
++		pSaeIns->destroying = 2;
++		pSaeIns->consumed = TRUE;
++		auth_gen = pSaeIns->auth_gen;
++		COPY_MAC_ADDR(own_mac, pSaeIns->own_mac);
++		COPY_MAC_ADDR(peer_mac, pSaeIns->peer_mac);
 +		NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
  
 -		if (pSaeIns->removable == TRUE) {
 -			delete_sae_instance(pSaeIns);
--			del_ins_cnt++;
--		}
-+		if (candidate)
-+			del_ins_cnt += sae_take_and_free(pSaeCfg, candidate);
++		RTMPShutdownTimer(&pSaeIns->sae_retry_timer);
++
++		NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
++		if (pSaeIns->valid && pSaeIns->destroying == 2 &&
++		    pSaeIns->auth_gen == auth_gen &&
++		    RTMPEqualMemory(pSaeIns->own_mac, own_mac, MAC_ADDR_LEN) &&
++		    RTMPEqualMemory(pSaeIns->peer_mac, peer_mac, MAC_ADDR_LEN)) {
++			sae_free_instance_locked(pSaeIns);
+ 			del_ins_cnt++;
+ 		}
++		NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
  	}
  
 -	if (del_ins_cnt != 0)
@@ -722,7 +690,7 @@ index 6586887..c2918b0 100644
  }
  
  SAE_INSTANCE *search_sae_instance(
-@@ -430,7 +593,6 @@ SAE_INSTANCE *search_sae_instance(
+@@ -430,7 +564,6 @@ SAE_INSTANCE *search_sae_instance(
  {
  	UINT32 i;
  	SAE_INSTANCE *pSaeIns = NULL;
@@ -730,7 +698,7 @@ index 6586887..c2918b0 100644
  	UINT16 wtbl_max_num = 0;
  
  	MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_DEBUG,
-@@ -445,28 +607,22 @@ SAE_INSTANCE *search_sae_instance(
+@@ -445,28 +578,22 @@ SAE_INSTANCE *search_sae_instance(
  	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
  
  	for (i = 0; i < wtbl_max_num; i++) {
@@ -766,21 +734,13 @@ index 6586887..c2918b0 100644
  	return pSaeIns;
  }
  
-@@ -488,6 +644,9 @@ SAE_INSTANCE *create_sae_instance(
- 	MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_INFO,
- 			 "==> %s()\n", __func__);
+@@ -503,13 +630,20 @@ SAE_INSTANCE *create_sae_instance(
+ 		return NULL;
+ 	}
  
 +	if (pSaeCfg->shutting_down)
 +		return NULL;
 +
- 	if (pSaeCfg == NULL || own_mac == NULL ||
- 	    peer_mac == NULL || bssid == NULL || (!is_pwd_id_only && psk == NULL)) {
- 		MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_ERROR,
-@@ -503,10 +662,10 @@ SAE_INSTANCE *create_sae_instance(
- 		return NULL;
- 	}
- 
-+	sae_reap_pending(pSaeCfg, wtbl_max_num);
  	if ((pSaeCfg->total_ins == wtbl_max_num) &&
 -		(delete_all_removable_sae_instance(pSaeCfg) == FALSE)) {
 +	    (delete_all_removable_sae_instance(pSaeCfg) == FALSE))
@@ -789,7 +749,15 @@ index 6586887..c2918b0 100644
  
  	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
  
-@@ -526,30 +685,14 @@ SAE_INSTANCE *create_sae_instance(
++	if (pSaeCfg->shutting_down) {
++		NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
++		return NULL;
++	}
++
+ 	for (i = 0; i < wtbl_max_num; i++) {
+ 		if (pSaeCfg->sae_ins[i].valid == FALSE) {
+ 			pSaeIns = &pSaeCfg->sae_ins[i];
+@@ -526,30 +660,14 @@ SAE_INSTANCE *create_sae_instance(
  }
  
  
@@ -802,8 +770,7 @@ index 6586887..c2918b0 100644
  {
 -	SAE_CFG *pSaeCfg = NULL;
 -	BOOLEAN Cancelled;
-+	SAE_CFG *pSaeCfg = pSaeIns->pParentSaeCfg;
- 
+-
 -	MTWF_DBG(NULL, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_DEBUG,
 -			 "==> %s()\n", __func__);
 -
@@ -819,13 +786,14 @@ index 6586887..c2918b0 100644
 -			 " pSaeCfg is NULL\n");
 -		return;
 -	}
--
++	SAE_CFG *pSaeCfg = pSaeIns->pParentSaeCfg;
+ 
 -	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
 -	RTMPReleaseTimer(&pSaeIns->sae_retry_timer, &Cancelled);
  	pSaeIns->valid = FALSE;
  	pSaeIns->removable = FALSE;
  	if (pSaeIns->group_op)
-@@ -563,7 +706,9 @@ VOID delete_sae_instance(
+@@ -563,7 +681,9 @@ VOID delete_sae_instance(
  	SAE_BN_FREE(&pSaeIns->sae_rand);
  
  	if (pSaeIns->same_mac_ins) {
@@ -836,7 +804,7 @@ index 6586887..c2918b0 100644
  		pSaeIns->same_mac_ins = NULL;
  	}
  	SAE_BN_FREE(&pSaeIns->own_commit_scalar);
-@@ -575,26 +720,174 @@ VOID delete_sae_instance(
+@@ -575,26 +695,174 @@ VOID delete_sae_instance(
  	}
  	NdisZeroMemory(pSaeIns, sizeof(SAE_INSTANCE));
  	pSaeCfg->total_ins--;
@@ -1019,7 +987,7 @@ index 6586887..c2918b0 100644
  }
  
  VOID sae_ins_init(
-@@ -631,6 +924,12 @@ VOID sae_ins_init(
+@@ -631,6 +899,12 @@ VOID sae_ins_init(
  	pSaeIns->support_group_idx = 0;
  	pSaeIns->same_mac_ins = NULL;
  	pSaeIns->removable = FALSE;
@@ -1032,7 +1000,7 @@ index 6586887..c2918b0 100644
  }
  
  /* partial */
-@@ -670,56 +969,59 @@ UCHAR sae_using_anti_clogging(
+@@ -670,56 +944,59 @@ UCHAR sae_using_anti_clogging(
  	IN SAE_CFG *pSaeCfg)
  {
  	UINT32 i;
@@ -1120,7 +1088,7 @@ index 6586887..c2918b0 100644
  }
  
  
-@@ -744,8 +1046,14 @@ VOID sae_auth_retransmit(
+@@ -744,8 +1021,14 @@ VOID sae_auth_retransmit(
  	UCHAR ret;
  	MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_DEBUG, "==>\n");
  
@@ -1136,7 +1104,7 @@ index 6586887..c2918b0 100644
  		return;
  	}
  
-@@ -820,6 +1128,7 @@ UCHAR sae_auth_init(
+@@ -820,6 +1103,7 @@ UCHAR sae_auth_init(
  {
  	SAE_INSTANCE *pSaeIns = search_sae_instance(pSaeCfg, own_mac, peer_mac);
  	SAE_INSTANCE *pPreSaeIns = pSaeIns;
@@ -1144,7 +1112,7 @@ index 6586887..c2918b0 100644
  	MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_INFO,
  			 " pSaeIns = %p, pSaeIns->state = %d\n", pSaeIns, (pSaeIns) ? pSaeIns->state : -1);
  
-@@ -838,10 +1147,7 @@ UCHAR sae_auth_init(
+@@ -838,10 +1122,7 @@ UCHAR sae_auth_init(
  	if (!pSaeIns)
  		return FALSE;
  
@@ -1156,7 +1124,7 @@ index 6586887..c2918b0 100644
  
  	if (sae_group_allowed(pSaeIns, pSaeCfg->support_group, group) != MLME_SUCCESS)
  		goto FAIL;
-@@ -883,14 +1189,17 @@ UCHAR sae_handle_auth(
+@@ -883,14 +1164,17 @@ UCHAR sae_handle_auth(
  	IN struct pwd_id_list *pwd_id_list_head,
  	IN USHORT auth_seq,
  	IN USHORT auth_status,
@@ -1176,7 +1144,7 @@ index 6586887..c2918b0 100644
  	UINT8 is_token_req = FALSE;
  	UCHAR *token = NULL;
  	struct wifi_dev *wdev = NULL;
-@@ -898,6 +1207,15 @@ UCHAR sae_handle_auth(
+@@ -898,6 +1182,15 @@ UCHAR sae_handle_auth(
  	UCHAR data[DATA_SIZE];
  	UINT32 data_len = 0;
  	UINT32 allow_reuse = 0;
@@ -1192,7 +1160,7 @@ index 6586887..c2918b0 100644
  	UCHAR *pos;
  	if (pSaeIns)
  		wdev = wdev_search_by_address(pAd, pSaeIns->own_mac);
-@@ -1099,6 +1417,8 @@ UCHAR sae_handle_auth(
+@@ -1099,6 +1392,8 @@ UCHAR sae_handle_auth(
  			  * comment: But, parsing anti-clogging token needs group info, so always create instance first
  			  */
  			SAE_INSTANCE *pPreSaeIns = pSaeIns;
@@ -1201,7 +1169,7 @@ index 6586887..c2918b0 100644
  			pSaeIns = create_sae_instance(pAd, pSaeCfg, Fr->Hdr.Addr1, Fr->Hdr.Addr2,
  						Fr->Hdr.Addr3, psk, pwd_id_list_head, sae_cap->pwd_id_only);
  			*Instance_created = 1;
-@@ -1106,12 +1426,9 @@ UCHAR sae_handle_auth(
+@@ -1106,12 +1401,9 @@ UCHAR sae_handle_auth(
  				res = MLME_UNSPECIFY_FAIL;
  				break;
  			}
@@ -1217,7 +1185,7 @@ index 6586887..c2918b0 100644
  		}
  #ifdef CONFIG_AP_SUPPORT
  #ifndef RT_CFG80211_SUPPORT
-@@ -1330,23 +1647,49 @@ UCHAR sae_handle_auth(
+@@ -1330,23 +1622,49 @@ UCHAR sae_handle_auth(
  		&& res != SAE_SILENTLY_DISCARDED)
  		sae_send_auth(pAd, Fr->Hdr.Addr1, Fr->Hdr.Addr2, Fr->Hdr.Addr3, AUTH_MODE_SAE, auth_seq, res, data, data_len);
  
@@ -1274,8 +1242,19 @@ index 6586887..c2918b0 100644
  	*Instance_created = 0;
  	if (!pSaeIns)
  		return FALSE;
-@@ -1481,7 +1824,17 @@ USHORT sae_sm_step(
+@@ -1477,11 +1795,27 @@ USHORT sae_sm_step(
+ 		  * instance that sent the Auth event, the other protocol instance shall be destroyed.
+ 		  */
+ 		if (pSaeIns->same_mac_ins) {
+-			delete_sae_instance(pSaeIns->same_mac_ins);
++			SAE_INSTANCE *same = pSaeIns->same_mac_ins;
++
++			NdisAcquireSpinLock(&pSaeIns->pParentSaeCfg->sae_cfg_lock);
  			pSaeIns->same_mac_ins = NULL;
++			if (same->same_mac_ins == pSaeIns)
++				same->same_mac_ins = NULL;
++			NdisReleaseSpinLock(&pSaeIns->pParentSaeCfg->sae_cfg_lock);
++			delete_sae_instance(same);
  		}
  
 -		SET_ACCEPTED_STATE(pSaeIns);
@@ -1293,7 +1272,7 @@ index 6586887..c2918b0 100644
  		/* ellis todo: t1 (key expiry) timer shall be set, and the protocol instance shall transition to Accepted state */
  		/* auth done */
  		break;
-@@ -1526,7 +1879,8 @@ UCHAR sae_check_big_sync(
+@@ -1526,7 +1860,8 @@ UCHAR sae_check_big_sync(
  			 "==> %s()\n", __func__);
  
  	if (pSaeIns->sync > DOT11RSNASAESYNC) {
@@ -1303,7 +1282,7 @@ index 6586887..c2918b0 100644
  		return TRUE;
  	}
  
-@@ -1535,6 +1889,37 @@ UCHAR sae_check_big_sync(
+@@ -1535,6 +1870,37 @@ UCHAR sae_check_big_sync(
  	return FALSE;
  }
  
@@ -1341,7 +1320,7 @@ index 6586887..c2918b0 100644
  UCHAR sae_get_pmk_cache(
  	IN SAE_CFG *pSaeCfg,
  	IN UCHAR *own_mac,
-@@ -1542,39 +1927,101 @@ UCHAR sae_get_pmk_cache(
+@@ -1542,39 +1908,101 @@ UCHAR sae_get_pmk_cache(
  	OUT UCHAR *pmkid,
  	OUT UCHAR *pmk)
  {

@@ -44,12 +44,19 @@
      可能回收调用方保存的旧指针
    - B3 成功出口快照不一致；AP 二次 getter 取 PMKID；PMKID 失败仍发布 ACCEPTED
    - B4 deinit 未真正等待销毁完成
-3. 修订版已提交复审（等待结论）。修订内容见上表与 `ARCHIVE.md`。
+3. 复审结论：**有条件通过，允许进入 `.148` 普通 AP 单机测试**。
+   - 已关闭：B1、B3、M1、M2、M3、M5、M6、9002。
+   - 本轮继续修正：B2 候选选择与销毁所有权放入同一临界区、反向链接校验、
+     `sae_sm_step()` same_mac 清理；B4 create 入口锁内复核 `shutting_down`、
+     deinit 锁内读取排空状态；R3 取消普通 create 的无条件全量 reap。
+   - 仍待正式冻结前处理：init 失败路径的通用 timer release 顺序验证（err3）、
+     APCLI/repeater 的精确代次回收（R1）、repeater gen 传递（M4）。
 
 ## 验证状态
 
 - `clean` + `prepare` + 编译通过（AP/STA/APCLI 同一构建）。
-- 未刷机；等待 GPT 复审通过后再进入 `.148` 单机测试。
+- GPT 复审后有条件允许 `.148` 普通 AP 单机测试；镜像构建中/待刷机。
+- 回滚基线：当前 `.148` 的上游 `b011f5a826` 镜像。
 - 生命周期测试计划：SAE 新认证 10 次、快速重连 15–30 次、AP/STA 重启、
   关联未完成离开、ACCEPTED 超时、双频/多 BSS、reload、48–72 小时挂机；
   另记录实例创建/释放计数、destroying 数量、重复销毁。
