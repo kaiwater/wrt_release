@@ -71,6 +71,7 @@ mt_wifi.ko 43fb429555e5f49fe4f88c46aa253b536d2519e63f8129ab6a5a9bad83a321fe
 | DAT 配置 | 与 R2 前一致 |
 | 内核异常 | 无 Oops/BUG/panic |
 | R2/R3 错误日志 | 无 `PMK is not valid` / `OWE DH` 丢弃 |
+| GTK Rekey | 4 小时运行，多客户端经历 3+ 轮 rekey，KeyId 1/2 交替，客户端未掉线 |
 
 未覆盖：9008v2 的 PMF 跨 BSS/band 异常 auth 实网用例、9009 的 A4/MWDS 用例（当前无对应配置）。
 
