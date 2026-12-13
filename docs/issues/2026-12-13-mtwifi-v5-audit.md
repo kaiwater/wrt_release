@@ -1,7 +1,9 @@
 # mt_wifi v5 全量代码审计与 .148 测试
 
 日期：2026-12-13
-附件：`r2-r3-overall-v5.patch`（R1 基线 `3cdbcd9` → 当前）
+附件：`patches/2026-12-13-mtwifi-saenguine/r2-r3-overall-v5.patch`（R1 基线 `3cdbcd9` → 当前）
+归档：fork `25.12-R2` @ `0ee21a34`，tag `r2-r3-v5-archive`；详见
+`patches/2026-12-13-mtwifi-saenguine/ARCHIVE.md`
 GPT 结论：**v5 重排门禁修正通过，可以进入 `.148` 单机测试；暂不扩大三台。**
 
 ## 审计结论

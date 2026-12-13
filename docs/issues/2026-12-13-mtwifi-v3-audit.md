@@ -1,7 +1,8 @@
 # mt_wifi v3 整体 patch 代码审计（GPT）
 
 日期：2026-12-13
-附件：`r2-r3-overall-v3.patch`（R1 基线 `3cdbcd9` → 当前）
+附件：`patches/2026-12-13-mtwifi-saenguine/r2-r3-overall-v3.patch`（R1 基线 `3cdbcd9` → 当前）
+归档：tag `r3-v3-audited-20261213` @ `eafa14ee`
 范围：21 文件，604 insertions / 100 deletions，约 1289 行。
 
 ## 结论
