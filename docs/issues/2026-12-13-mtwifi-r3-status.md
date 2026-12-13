@@ -11,7 +11,7 @@ R2 已在 `.148` 单机验证；R3 只做低风险收尾，不改变 R2 认证�
 | 9002v2 | ACTION 分发前丢弃 category MSB=1 的 return frame | 已合入 |
 | 9007 | EAPOL KeyAck 角色一致性检查 + 5s 日志限速 | 已合入 R2 |
 | 9010 | `crypt_biginteger.c` / `bn_lib.c` 的本地 LFSR 改为 `get_random_u8()` | 已合入 |
-| 9009 | A4 Addr4 路径不删除 PMF 客户端 | 已合入 |
+| 9009v2 | A4 Addr4 迁移要求发送方已授权；已关联/已授权的接收方跳过删除和代理更新 | 已合入 |
 | 9008v2 | PMF + 已授权客户端的跨 BSS/band auth 拒绝，不删除；非 PMF 保留原漫游语义 | 已合入 |
 | 9014 | SAE 消费要求非零 `auth_gen` 且精确匹配 | 已合入 |
 
@@ -41,13 +41,34 @@ R2 已在 `.148` 单机验证；R3 只做低风险收尾，不改变 R2 认证�
 
 ### A4 / MWDS 完整状态
 
-9009 只阻止 PMF 客户端被 Addr4 路径删除，未完整处理：
+9009v2 已做保守保护：
 
-- `a4_proxy_update()` 后的代理表一致性；
-- 非 PMF 客户端的 A4 迁移语义；
+- A4 Addr4 迁移要求发送方 `SST_ASSOC + PortSecured`；
+- 接收方 `pMovedEntry` 已关联且端口已授权时，跳过删除、离线通知和 `a4_proxy_update()`；
+- PMF 条件保留，但不再作为唯一判断。
+
+仍未完整处理：
+
+- 已失效旧条目的 A4 迁移判定；
+- `a4_proxy_update()` 与 MAC 表的完整一致性；
 - MWDS=on 构建的角色/端口状态。
 
 当前 fleet `MWDS=n`、普通 AP 不进入 A4，风险受限；MWDS/Mesh 构建需单独回归。
+
+### 9015 SAE timer（设计已审，未实施）
+
+GPT 结论：不能只把 `RTMPReleaseTimer()` 移到锁外。
+
+需要：
+
+- `SAE_INSTANCE` 增加独立 `destroying` 状态，不能复用 `consumed`；
+- Begin（锁内取得唯一销毁权）→ Quiesce（锁外停定时器/确认异步退出）→ Finalize（锁内复核 valid/destroying/身份/代次）三阶段；
+- `sae_auth_retransmit()`、`sae_check_big_sync()`、`sae_set_retransmit_timer()` 必须一起处理，禁止回调同步等待自身；
+- 表满回收、`sae_cfg_deinit()` 也要遵守同一销毁协议；
+- 底层 `RTMPReleaseTimer()`/timer queue 的同步保证需要单独确认。
+
+本轮不实施，留作独立生命周期补丁。
+
 
 ## 实机验证（.148）
 

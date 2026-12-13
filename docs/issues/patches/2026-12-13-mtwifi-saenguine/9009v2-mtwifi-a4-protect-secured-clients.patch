@@ -1,0 +1,53 @@
+diff --git a/mt_wifi/embedded/ap/ap_data.c b/mt_wifi/embedded/ap/ap_data.c
+index f26a081..e67e0e4 100644
+--- a/mt_wifi/embedded/ap/ap_data.c
++++ b/mt_wifi/embedded/ap/ap_data.c
+@@ -3700,6 +3700,7 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRxBlk)
+ #endif
+ 		) ) {
+ 			MAC_TABLE_ENTRY *pMovedEntry = NULL;
++			BOOLEAN bA4Protected = FALSE;
+ 			UINT16 ProtoType = 0;
+ 			UINT32 ARPSenderIP = 0;
+ 			UCHAR *Pos = (pRxBlk->pData + 12);
+@@ -3729,13 +3730,29 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRxBlk)
+ 			   It means this source entry has moved to another one and hidden behind it.
+ 			   So delete this source entry!
+ 			*/
+-			if (!bTAMatchSA) { /* TA isn't same with SA case*/
++			if (!bTAMatchSA &&
++			    (pEntry->Sst == SST_ASSOC) &&
++			    (tr_ctl->tr_entry[pEntry->wcid].PortSecured ==
++			     WPA_802_1X_PORT_SECURED)) { /* TA isn't same with SA case*/
+ 				pMovedEntry = MacTableLookup(pAd, pRxBlk->Addr4);
++				if (pMovedEntry && IS_ENTRY_CLIENT(pMovedEntry) &&
++				    (pMovedEntry->Sst == SST_ASSOC) &&
++				    (tr_ctl->tr_entry[pMovedEntry->wcid].PortSecured ==
++				     WPA_802_1X_PORT_SECURED)) {
++					bA4Protected = TRUE;
++					MTWF_DBG(pAd, DBG_CAT_ALL, DBG_SUBCAT_ALL, DBG_LVL_WARN,
++						 "A4 skip delete/proxy update for secured client "MACSTR"\n",
++						 MAC2STR(pMovedEntry->Addr));
++				}
+ 				if (pMovedEntry
+ #ifdef AIR_MONITOR
+ 					&& !IS_ENTRY_MONITOR(pMovedEntry)
+ #endif /* AIR_MONITOR */
+ 					&& IS_ENTRY_CLIENT(pMovedEntry)
++					&& !bA4Protected
++#ifdef DOT11W_PMF_SUPPORT
++					&& (pMovedEntry->SecConfig.PmfCfg.UsePMFConnect == FALSE)
++#endif /* DOT11W_PMF_SUPPORT */
+ 			) {
+ 				/*
+ 				MTWF_LOG(DBG_CAT_ALL, DBG_SUBCAT_ALL, DBG_LVL_OFF,
+@@ -3768,7 +3785,8 @@ INT ap_rx_pkt_allowed(RTMP_ADAPTER *pAd, struct wifi_dev *wdev, RX_BLK *pRxBlk)
+ 				mac_entry_delete(pAd, pMovedEntry);
+ 			}
+ 		}
+-			a4_proxy_update(pAd, pEntry->func_tb_idx, pEntry->wcid, pRxBlk->Addr4, ARPSenderIP);
++			if (!bA4Protected)
++				a4_proxy_update(pAd, pEntry->func_tb_idx, pEntry->wcid, pRxBlk->Addr4, ARPSenderIP);
+ 		} else {
+ 			if (pEntry != NULL) {
+ #if defined(CONFIG_BS_SUPPORT) || defined(CONFIG_MAP_SUPPORT)
