@@ -1,0 +1,290 @@
+Warning: Permanently added '192.168.2.149' (ED25519) to the list of known hosts.
+== date
+Sun Dec 13 13:09:08 CST 2026
+== identity
+DISTRIB_ID='ImmortalWrt'
+DISTRIB_RELEASE='25.12-SNAPSHOT'
+DISTRIB_REVISION='r6-974dbf4404'
+DISTRIB_TARGET='mediatek/filogic'
+DISTRIB_ARCH='aarch64_cortex-a53'
+DISTRIB_DESCRIPTION='ImmortalWrt 25.12-SNAPSHOT r0-974dbf4 20261213 054421 - chasey 974dbf4'
+DISTRIB_TAINTS='no-all busybox'
+{
+	"kernel": "6.12.118",
+	"hostname": "WR30U-H",
+	"system": "ARMv8 Processor rev 4",
+	"model": "Xiaomi Mi Router WR30U (stock layout)",
+	"board_name": "xiaomi,mi-router-wr30u-stock",
+	"rootfs_type": "squashfs",
+	"release": {
+		"distribution": "ImmortalWrt",
+		"version": "25.12-SNAPSHOT",
+		"firmware_url": "https://downloads.immortalwrt.org/",
+		"revision": "r6-974dbf4404",
+		"target": "mediatek/filogic",
+		"description": "ImmortalWrt 25.12-SNAPSHOT r0-974dbf4",
+		"builddate": "1796651945"
+	}
+}
+Linux WR30U-H 6.12.118 #0 SMP Mon Dec  7 13:59:05 2026 aarch64 GNU/Linux
+ 13:09:08 up  6:42,  load average: 0.00, 0.04, 0.02
+== random
+entropy_avail=256
+boot_id=d0021117-7548-43d1-95bc-031c67c1a5e3
+== driver
+[  199.198751] warp_woctrl_send_msg_and_wait_cr(), idx:0, state:DISABLE
+[  199.205191] warp_woctrl_send_msg_and_wait_cr(): wait for wocpu
+[  199.211059] [tmp]warp_woctrl_send_msg_and_wait_cr(): wait for wocpu, value:1, value_done:1
+[  199.219316] warp_woctrl_send_msg_and_wait_cr(): wocpu is ready, done_value:1
+[  199.226366] warp_woctrl_kickout(), idx: 0, state:HALT
+[  199.231443] warp_woctrl_kickout(): wait for wocpu
+[  199.236142] [tmp]warp_woctrl_kickout(): wait for wocpu, value:7, value_done:7
+[  199.243276] warp_woctrl_kickout(): wocpu is ready, done_value:7
+[  199.297110] warp_msg_receive(),go,warp,8200,0
+[  199.301494] warp_msg_process(): module id(0), wed_idx(0), something wrong(ret = -1)
+[  199.309221] warp_msg_unregister():done
+[  199.313163] warp_client_remove(): warp entry clear done!!
+[  199.380463] warp_cap_support(): chip_id=7981 is in WHNAT support list
+[  199.386892] warp_entry_acquire(): bus slot:0, hook to WARP, entry id=0, entry: 00000000b15abb31
+[  199.408099] warp_entry_get_by_pdev(): return entry[0] 
+[  199.413735] warp_msg_register():warp,pid,8499,id,0,wed_idx,0
+[  199.419405] warp_dev3 15010000.wed: Using 32bit DMA for streaming map
+[  199.425864] warp_dev3 15010000.wed: Using 32bit DMA for coherent map
+[  199.472266] warp_woif_bus_init_hw(): bus:00000000a3a08e3d, txring: 20, pa: 0x00000000426b4000, 0x00000000426b4000, 24, 28, 3c
+[  199.483605] warp_woif_bus_init_hw(): bus:00000000a3a08e3d, rxring: 50, pa: 0x00000000490f4000, 0x00000000490f4000, 54, 58, 6c
+== ko
+825a136eb5a76d0d5f68a641bde510f3db1c47c15b7c86fa9a071e57213213a9  /lib/modules/6.12.118/mt_wifi.ko
+== pkgs
+hostapd-common-2025.08.26~ca266cc2-r7 aarch64_cortex-a53 {feeds/base/network/services/hostapd} (BSD-3-Clause) [installed]
+hostapd-utils-2025.08.26~ca266cc2-r7 aarch64_cortex-a53 {feeds/base/network/services/hostapd} (BSD-3-Clause) [installed]
+kmod-mt_wifi-6.12.118.7.6.7.3-r1 aarch64_cortex-a53 {feeds/base/mtk/drivers/mt_wifi} () [installed]
+luci-app-mtwifi-cfg-1-r1 noarch {feeds/base/mtk/applications/luci-app-mtwifi-cfg} () [installed]
+luci-i18n-mtwifi-cfg-zh-cn-26.338.48924~573c5cd noarch {feeds/base/mtk/applications/luci-app-mtwifi-cfg} () [installed]
+mtwifi-cfg-ucode-3-r2 aarch64_cortex-a53 {feeds/base/mtk/applications/mtwifi-cfg-ucode} (GPL-2.0) [installed]
+wpad-openssl-2025.08.26~ca266cc2-r7 aarch64_cortex-a53 {feeds/base/network/services/hostapd} (BSD-3-Clause) [installed]
+== wifi
+ra0: ra0       ESSID: "btree2"           Mode: Master  Channel: 13 (2.472 GHz)  HT Mode: HE40           Tx-Power: 20 dBm  Link Quality: 100/100 
+ra1: ra1       ESSID: "Xiaomi_A4CC"           Mode: Master  Channel: 13 (2.472 GHz)  HT Mode: HE40           Tx-Power: 20 dBm  Link Quality: 100/100 
+rax0: rax0      ESSID: "Xiaomi_A4_5G"           Mode: Master  Channel: 149 (5.745 GHz)  HT Mode: HE80           Tx-Power: 23 dBm  Link Quality: 100/100 
+rax1: rax1      ESSID: "dada_7G"           Mode: Master  Channel: 149 (5.745 GHz)  HT Mode: HE80           Tx-Power: 23 dBm  Link Quality: 100/100 
+== wireless-config (redacted)
+package wireless
+
+config wifi-device 'MT7981_1_1'
+	option type 'mtwifi'
+	option phy 'ra0'
+	option hwmode '11g'
+	option band '2g'
+	option dbdc_main '1'
+	option channel 'auto'
+	option txpower '50'
+	option htmode 'HE40'
+	option country 'CN'
+	option mu_beamformer '1'
+	option noscan '0'
+	option serialize '1'
+	option beacon_int '100'
+	option twt '1'
+	option dtim_period '3'
+
+config wifi-iface 'wifinet3'
+	option device 'MT7981_1_1'
+	option mode 'ap'
+	option ssid 'btree2'
+	option encryption 'sae-mixed'
+	option hidden '1'
+	option key '<redacted>'
+	option macaddr '5a:bd:17:52:27:84'
+	option network 'iotlan'
+	option ieee80211w '1'
+	option macfilter 'deny'
+	option kicklow '-85'
+	option assocthres '-82'
+	option sae_sync '5'
+	option sae_confirm_immediate '1'
+	option sae_anti_clogging_threshold '1'
+	option sae_commit_retries '5'
+	option isolate '1'
+	option ieee80211k '0'
+	option dtim_period '3'
+	option max_inactivity '7200'
+	option ieee80211w_retry_timeout '500'
+	option ieee80211w_max_timeout '5000'
+	option mumimo_dl '1'
+	option mumimo_ul '1'
+
+config wifi-device 'MT7981_1_2'
+	option type 'mtwifi'
+	option phy 'rax0'
+	option hwmode '11a'
+	option band '5g'
+	option dbdc_main '0'
+	option txpower '100'
+	option htmode 'HE80'
+	option country 'CN'
+	option mu_beamformer '1'
+	option serialize '1'
+	option twt '1'
+	option channel '149'
+
+config wifi-iface 'wifinet6qq'
+	option device 'MT7981_1_2'
+	option network 'iotlan'
+	option mode 'ap'
+	option ssid 'Xiaomi_A4_5G'
+	option encryption 'sae'
+	option key '<redacted>'
+	option macaddr '2a:f9:11:ec:e7:12'
+	option ieee80211w '2'
+	option sae_sync '5'
+	option sae_confirm_immediate '1'
+	option sae_anti_clogging_threshold '1'
+	option sae_commit_retries '5'
+	option kicklow '-88'
+	option ieee80211k '0'
+	option dtim_period '3'
+	option max_inactivity '7200'
+	option ieee80211w_retry_timeout '500'
+	option ieee80211w_max_timeout '5000'
+	option wpa_group_rekey '1800'
+	option assocthres '-83'
+	option mumimo_dl '1'
+	option mumimo_ul '1'
+
+config wifi-iface 'wifinet2'
+	option device 'MT7981_1_1'
+	option mode 'ap'
+	option ssid 'Xiaomi_A4CC'
+	option encryption 'sae-mixed'
+	option key '<redacted>'
+	option macaddr '0a:74:39:1d:7b:15'
+	option network 'iotlan'
+	option ieee80211w '1'
+	option kicklow '-85'
+	option assocthres '-82'
+	option sae_sync '5'
+	option sae_confirm_immediate '1'
+	option sae_anti_clogging_threshold '1'
+	option sae_commit_retries '5'
+	option isolate '1'
+	option hidden '1'
+	option ieee80211k '0'
+	option dtim_period '3'
+	option max_inactivity '7200'
+	option ieee80211w_retry_timeout '500'
+	option ieee80211w_max_timeout '5000'
+	option mumimo_dl '1'
+	option mumimo_ul '1'
+
+config wifi-iface 'wifinet221'
+	option device 'MT7981_1_1'
+	option mode 'ap'
+	option ssid 'Xiaomi_A4C2'
+	option encryption 'sae-mixed'
+	option key '<redacted>'
+	option macaddr '2e:00:5a:83:35:9e'
+	option network 'iotlan'
+	option ieee80211w '1'
+	option kicklow '-85'
+	option assocthres '-82'
+	option sae_sync '5'
+	option sae_confirm_immediate '1'
+	option sae_anti_clogging_threshold '1'
+	option sae_commit_retries '5'
+	option isolate '1'
+	option ieee80211k '0'
+	option dtim_period '3'
+	option max_inactivity '7200'
+	option ieee80211w_retry_timeout '500'
+	option ieee80211w_max_timeout '5000'
+	option mumimo_dl '1'
+	option mumimo_ul '1'
+
+config wifi-iface 'wifinet12'
+	option device 'MT7981_1_2'
+	option network 'iotlan'
+	option mode 'ap'
+	option ssid 'dada_7G'
+	option encryption 'sae'
+	option key '<redacted>'
+	option macaddr '0a:fd:18:b7:bd:b9'
+	option hidden '1'
+	option ieee80211w '2'
+	option kicklow '-78'
+	option assocthres '-76'
+	option sae_sync '5'
+	option sae_confirm_immediate '1'
+	option sae_anti_clogging_threshold '1'
+	option sae_commit_retries '5'
+	option isolate '1'
+	option ieee80211k '0'
+	option wpa_group_rekey '500'
+	option dtim_period '3'
+	option max_inactivity '7200'
+	option ieee80211w_retry_timeout '500'
+	option ieee80211w_max_timeout '5000'
+	option mumimo_dl '1'
+	option mumimo_ul '1'
+
+config wifi-iface 'wifinet5'
+	option device 'MT7981_1_2'
+	option mode 'ap'
+	option ssid 'Xiaomi_045A_5G'
+	option encryption 'sae-mixed'
+	option key '<redacted>'
+	option hidden '1'
+	option ieee80211k '0'
+	option network 'lan'
+	option dtim_period '3'
+	option max_inactivity '7200'
+	option ieee80211w_retry_timeout '500'
+	option ieee80211w_max_timeout '5000'
+	option mumimo_dl '1'
+	option mumimo_ul '1'
+
+config wifi-iface 'wifinet0004'
+	option device 'MT7981_1_1'
+	option mode 'ap'
+	option ssid 'dada2'
+	option encryption 'sae-mixed'
+	option key '<redacted>'
+	option ocv '0'
+	option macaddr 'f2:57:b4:ff:db:ab'
+	option network 'iotlan'
+	option dtim_period '3'
+	option ap_max_inactivity '60'
+	option max_num_sta '16'
+	option ieee80211w '1'
+	option sae_sync '5'
+	option sae_confirm_immediate '1'
+	option sae_anti_clogging_threshold '1'
+	option sae_commit_retries '5'
+	option hidden '1'
+	option ieee80211k '0'
+	option uapsd '0'
+	option max_inactivity '7200'
+	option ieee80211w_retry_timeout '500'
+	option ieee80211w_max_timeout '5000'
+	option disabled '1'
+	option wmm '1'
+
+Warning: Permanently added '192.168.2.149' (ED25519) to the list of known hosts.
+== modinfo
+filename:	/lib/modules/6.12.118/mt_wifi.ko
+license:	Proprietary
+depends:	conninfra,mtkhnat
+name:		mt_wifi
+vermagic:	6.12.118 SMP mod_unload aarch64
+parm:		mac (charp)
+parm:		mode (charp)
+== module-params
+*=
+== driver-pkgs
+hostapd-common-2025.08.26~ca266cc2-r7 aarch64_cortex-a53 {feeds/base/network/services/hostapd} (BSD-3-Clause) [installed]
+hostapd-utils-2025.08.26~ca266cc2-r7 aarch64_cortex-a53 {feeds/base/network/services/hostapd} (BSD-3-Clause) [installed]
+kmod-mt_wifi-6.12.118.7.6.7.3-r1 aarch64_cortex-a53 {feeds/base/mtk/drivers/mt_wifi} () [installed]
+luci-app-mtwifi-cfg-1-r1 noarch {feeds/base/mtk/applications/luci-app-mtwifi-cfg} () [installed]
+luci-i18n-mtwifi-cfg-zh-cn-26.338.48924~573c5cd noarch {feeds/base/mtk/applications/luci-app-mtwifi-cfg} () [installed]
+mtwifi-cfg-ucode-3-r2 aarch64_cortex-a53 {feeds/base/mtk/applications/mtwifi-cfg-ucode} (GPL-2.0) [installed]
+wireless-regdb-2026.09.03-r1 noarch {feeds/base/firmware/wireless-regdb} (ISC) [installed]
+wpad-openssl-2025.08.26~ca266cc2-r7 aarch64_cortex-a53 {feeds/base/network/services/hostapd} (BSD-3-Clause) [installed]
