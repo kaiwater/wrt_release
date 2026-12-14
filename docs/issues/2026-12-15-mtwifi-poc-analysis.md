@@ -6,17 +6,24 @@
 
 ## 跨设备结果
 
-| 用例 | .149 | .144 | .148 | 结论 |
-|---|---|---|---|---|
-| 01 WPS IE assoc | 未复现 | 未复现 | 未复现 | no-RSN+WPS 被 status 10 拒绝；带合法 RSN+WPS 正常接受 |
-| 02 zero-PMK WPS | 未进入候选 | 未进入候选 | 未进入候选 | primer 被 31/53 拒绝；01 的 WPS/RSN 绕过已关闭，02 失去前置条件 |
-| 03 stale SAE | 未复现 | 未复现 | 未复现 | 关联 status 53/1，未进入 zero-PMK |
-| 04 preauth plaintext | 未复现 | 未复现 | 未复现 | 无 AP ARP 应答，AP `/proc/net/arp` 无测试条目 |
-| 05 OWE null deref | 未崩溃 | 未崩溃 | 未崩溃 | AP 持续 beacon，未重启 |
-| 06 msg4 null deref | 未崩溃 | 未崩溃 | 未崩溃 | 但未看到 Msg1，未真正进入该路径（测试盲区） |
-| 07 auth client removal | 非 PMF 成功；PMF 未复现 | 同左 | 同左 | PMF 客户端由 054 的 SA Query 保护；非 PMF 无加密保护 |
-| 08 4-address removal | 未复现 | 未复现 | 未复现 | 051 生效 |
-| 09 PMF category bit | 未复现（AP 日志 NOT_ROBUST） | 判为背景帧 | 判为背景帧 | 无 AP 侧处理证据；脚本易被 RRM 背景帧误报 |
+| 用例 | .149 | .144 | .148 | 判定 | 说明 |
+|---|---|---|---|---|---|
+| 01 WPS IE assoc | 未复现 | 未复现 | 未复现 | ✅ 合格 | no-RSN+WPS 被 status 10 拒绝；带合法 RSN+WPS 正常接受 |
+| 02 zero-PMK WPS | 未进入候选 | 未进入候选 | 未进入候选 | ✅ 合格（前置阻断） | primer 被 31/53 拒绝；01 的 WPS/RSN 绕过已关闭，02 失去前置条件 |
+| 03 stale SAE | 未复现 | 未复现 | 未复现 | ✅ 合格 | 关联 status 53/1，未进入 zero-PMK |
+| 04 preauth plaintext | 未复现 | 未复现 | 未复现 | ✅ 合格 | 无 AP ARP 应答，AP `/proc/net/arp` 无测试条目 |
+| 05 OWE null deref | 未崩溃 | 未崩溃 | 未崩溃 | ✅ 合格 | AP 持续 beacon，未重启 |
+| 06 msg4 null deref | 未崩溃 | 未崩溃 | 未崩溃 | ⚠️ 待补 | 但未看到 Msg1，未真正进入该路径（测试盲区），不能判合格 |
+| 07 auth client removal | 非 PMF 成功；PMF 未复现 | 同左 | 同左 | ⚠️ PMF 合格 / 非 PMF 不合格 | PMF 客户端由 054 的 SA Query 保护；非 PMF 无加密保护，需 PMF required |
+| 08 4-address removal | 未复现 | 未复现 | 未复现 | ✅ 合格 | 051 生效 |
+| 09 PMF category bit | 未复现（AP 日志 NOT_ROBUST） | 判为背景帧 | 判为背景帧 | ✅ 合格 | 无 AP 侧处理证据；脚本易被 RRM 背景帧误报 |
+
+### 判定口径
+
+- ✅ 合格：攻击预期效果未出现，且有空中/AP 侧证据支持。
+- ⚠️ 待补：测试未真正进入目标代码路径，不能判定安全。
+- ❌ 不合格：攻击效果复现。
+- 07 必须按 PMF/非 PMF 分开判定；非 PMF 的移除是协议固有限制，不是 RC2 回归。
 
 ## 与补丁的对应
 
