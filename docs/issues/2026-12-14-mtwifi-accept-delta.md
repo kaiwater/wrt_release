@@ -93,6 +93,31 @@ tag:         mtwifi-sae-accept-rc1 -> 6a6bdb3d
 patch:       15 files, +740/-222
 ```
 
+### RC2 四台部署与测试版 #2
+
+2026-12-15 00:00–00:30 四台全部刷入 RC2：
+
+| 设备 | 镜像 SHA-256 |
+|---|---|
+| `.148` 256M | `3490c41a…`（test 构建） |
+| `.146` 128M | `84c9698b…` |
+| `.144` Me 256M | `9e088fef…` |
+| `.149` WR30U stock | `5675ab7e…` |
+
+四台版本 `r0+35-3fd6146165`，ko 均含 `SAE deinit waiting: total=`。
+`.149` 已恢复为 AP 配置。刷后 SSID/DNS 正常，无 Oops/soft lockup。
+
+`.148` 追加验收：累计 15 轮 WPA3 重连 15/15；300 秒间隔重连 3/3，
+DHCP/ping 正常；`SAE deinit waiting` 0。
+
+测试版 #2：
+
+```text
+https://github.com/kaiwater/immortalwrt-mt798x-build/releases/tag/test-20261214-sae-accept-2
+```
+
+prerelease，附四台 sysupgrade 和 `sha256sums`。
+
 ### RC2 跟进上游 419ca3e
 
 chasey 25.12 新增 11 个提交、057–064 共 8 个补丁（GAS/WNM/RRM/
