@@ -39,7 +39,11 @@
 
 ## 仍需补测
 
-1. **06 msg4**：脚本关联成功但 AP 未发 Msg1，未进入 `WPABuildPairMsg4` 路径。需要真实客户端先触发 Msg1，或补发 EAPOL-Start 后再注入 Msg3。
+1. **06 msg4**：脚本关联成功但 AP 未发 Msg1，未进入 `WPABuildPairMsg4` 路径。**判定为“待补测”，不是“需继续修补”**：
+   - 当前 `WpaEAPOLKeyAction()` 在 `peerKeyInfo.KeyAck == 1` 时先判断 `ap_role`，AP 角色直接 return，发生在 `PeerPairMsg3Action` 之前（045 的门禁）。
+   - `WPABuildPairMsg4()` 只有一个调用点，位于 `PeerPairMsg3Action` 内；AP 角色无法到达。
+   - 06 没有发出 0x01ff 帧，因此没有证据表明该路径仍可触发。
+   - 补测方式：关联后补发 EAPOL-Start 触发真实 Msg1，或让真实客户端先完成 M1，再用捕获的 ANonce 注入 0x01ff；预期 AP 丢弃、不崩溃。只有复现崩溃才需要继续修补。
 2. **02**：不要为了测试去重新打开 WPS/RSN 绕过；可记录为“前置条件已被 044 阻断”。
 3. **09**：若要彻底排除，需要在 AP 侧抓包并关联请求/响应，或关闭 RRM/邻居报告后重测。
 4. **07 非 PMF**：若要防护，应评估将 SSID 改为 PMF required；这不是驱动补丁能完全解决的协议限制。
