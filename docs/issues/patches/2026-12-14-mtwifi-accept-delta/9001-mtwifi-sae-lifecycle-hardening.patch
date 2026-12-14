@@ -141,7 +141,7 @@ index 9a974f0..d974435 100644
  		pEntry->SecConfig.pmkid = prev.pmkid;
  		pEntry->SecConfig.pmk_cache = prev.pmk_cache;
 diff --git a/mt_wifi/embedded/fsm/ap_mgmt_auth.c b/mt_wifi/embedded/fsm/ap_mgmt_auth.c
-index 4456686..efc6c17 100644
+index 194df9f..ba3aa3d 100644
 --- a/mt_wifi/embedded/fsm/ap_mgmt_auth.c
 +++ b/mt_wifi/embedded/fsm/ap_mgmt_auth.c
 @@ -434,7 +434,8 @@ VOID ap_peer_deauth_action(
@@ -259,9 +259,9 @@ index 4456686..efc6c17 100644
 +				pEntry->SecConfig.sae_auth_gen = 0;
  #endif /* DOT11_SAE_SUPPORT */
  				pEntry->AuthState = AS_AUTH_OPEN;
- 				/* Keep the association until reassociation completes. */
+ 				/*According to specific, if it already in SST_ASSOC, it can not go back */
 diff --git a/mt_wifi/embedded/fsm/sta_mgmt_assoc.c b/mt_wifi/embedded/fsm/sta_mgmt_assoc.c
-index 9425f63..0423604 100644
+index efa8a3d..7e50983 100644
 --- a/mt_wifi/embedded/fsm/sta_mgmt_assoc.c
 +++ b/mt_wifi/embedded/fsm/sta_mgmt_assoc.c
 @@ -688,9 +688,9 @@ static VOID sta_mlme_assoc_req_action(
@@ -460,7 +460,7 @@ index f2fd9c9..9a9dc82 100644
  	struct sae_pt *pt_list;
  	struct sae_pk_cfg sae_pk;
 diff --git a/mt_wifi/embedded/security/cmm_wpa.c b/mt_wifi/embedded/security/cmm_wpa.c
-index 1f460f5..a67dc77 100644
+index bec96e3..de3db35 100644
 --- a/mt_wifi/embedded/security/cmm_wpa.c
 +++ b/mt_wifi/embedded/security/cmm_wpa.c
 @@ -5220,6 +5220,7 @@ VOID WPABuildPairMsg1(
@@ -515,7 +515,7 @@ index 1f460f5..a67dc77 100644
  #ifdef CONFIG_OWE_SUPPORT
  			else if (IS_AKM_OWE(pSecConfig->AKMMap)) {
 diff --git a/mt_wifi/embedded/security/sae.c b/mt_wifi/embedded/security/sae.c
-index 6586887..978bde8 100644
+index 9d1854e..bb0c6a2 100644
 --- a/mt_wifi/embedded/security/sae.c
 +++ b/mt_wifi/embedded/security/sae.c
 @@ -2,8 +2,18 @@
@@ -1254,7 +1254,7 @@ index 6586887..978bde8 100644
  		}
  #ifdef CONFIG_AP_SUPPORT
  #ifndef RT_CFG80211_SUPPORT
-@@ -1330,23 +1616,49 @@ UCHAR sae_handle_auth(
+@@ -1331,23 +1617,49 @@ UCHAR sae_handle_auth(
  		&& res != SAE_SILENTLY_DISCARDED)
  		sae_send_auth(pAd, Fr->Hdr.Addr1, Fr->Hdr.Addr2, Fr->Hdr.Addr3, AUTH_MODE_SAE, auth_seq, res, data, data_len);
  
@@ -1311,7 +1311,7 @@ index 6586887..978bde8 100644
  	*Instance_created = 0;
  	if (!pSaeIns)
  		return FALSE;
-@@ -1477,11 +1789,27 @@ USHORT sae_sm_step(
+@@ -1478,11 +1790,27 @@ USHORT sae_sm_step(
  		  * instance that sent the Auth event, the other protocol instance shall be destroyed.
  		  */
  		if (pSaeIns->same_mac_ins) {
@@ -1341,7 +1341,7 @@ index 6586887..978bde8 100644
  		/* ellis todo: t1 (key expiry) timer shall be set, and the protocol instance shall transition to Accepted state */
  		/* auth done */
  		break;
-@@ -1526,7 +1854,8 @@ UCHAR sae_check_big_sync(
+@@ -1527,7 +1855,8 @@ UCHAR sae_check_big_sync(
  			 "==> %s()\n", __func__);
  
  	if (pSaeIns->sync > DOT11RSNASAESYNC) {
@@ -1351,7 +1351,7 @@ index 6586887..978bde8 100644
  		return TRUE;
  	}
  
-@@ -1535,6 +1864,37 @@ UCHAR sae_check_big_sync(
+@@ -1536,6 +1865,37 @@ UCHAR sae_check_big_sync(
  	return FALSE;
  }
  
@@ -1389,7 +1389,7 @@ index 6586887..978bde8 100644
  UCHAR sae_get_pmk_cache(
  	IN SAE_CFG *pSaeCfg,
  	IN UCHAR *own_mac,
-@@ -1542,39 +1902,101 @@ UCHAR sae_get_pmk_cache(
+@@ -1543,39 +1903,101 @@ UCHAR sae_get_pmk_cache(
  	OUT UCHAR *pmkid,
  	OUT UCHAR *pmk)
  {
@@ -1514,7 +1514,7 @@ index 6586887..978bde8 100644
 +	return found;
  }
  
- static int comeback_token_hash(SAE_CFG *SaeCfg, SAE_INSTANCE *pSaeIns,
+ static UINT32 comeback_token_hash(SAE_CFG *SaeCfg, SAE_INSTANCE *pSaeIns)
 diff --git a/mt_wifi/embedded/sta/sta.c b/mt_wifi/embedded/sta/sta.c
 index b14acf6..d02436e 100644
 --- a/mt_wifi/embedded/sta/sta.c

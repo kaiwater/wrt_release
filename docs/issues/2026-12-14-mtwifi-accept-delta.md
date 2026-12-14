@@ -93,6 +93,21 @@ tag:         mtwifi-sae-accept-rc1 -> 6a6bdb3d
 patch:       15 files, +740/-222
 ```
 
+### RC2 跟进上游 419ca3e
+
+chasey 25.12 新增 11 个提交、057–064 共 8 个补丁（GAS/WNM/RRM/
+channel-switch、SAE 失败通知、comeback token 索引）。9001/9002 仅刷新
+补丁上下文，代码行不变。
+
+- 本地：`25.12-accept-rc2` @ `3fd6146165`
+- fork：`25.12-accept-rc2` @ `fb8638b8`
+- tag：`mtwifi-sae-accept-rc2`
+- `.148`：`r0+35-3fd6146165`，镜像 `3490c41a…`
+- 验收：WPA3-SAE 5/5、2.4G mixed 3/3、reload 2/2、重启 1/1，
+  无 Oops/soft lockup，`SAE deinit waiting` 0。
+- 发布：`mtwifi-sae-accept-rc2`（prerelease，仅 `.148` 镜像）。
+- `.146/.144/.149` 继续运行 `7930dd1`。
+
 ### RC1 `.148` 验收
 
 - 镜像 `3aa87878…`，版本 `r0+25-16d55e52bc`。
