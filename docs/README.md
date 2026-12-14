@@ -14,6 +14,10 @@
 - [固件升级与发布流程](firmware-update-workflow.md) — 上游检查、Lima 构建、iCloud 备份、
   pre-upgrade 门禁、刷机验收、归档、release 与 release-baseline
 
+## 测试记录
+
+- [固件测试记录](issues-public/2026-12-15-firmware-test-record.md) — 构建、刷机、无线、代理与长稳结果
+
 ## 设备与功能
 
 - [Xiaomi AX6000 NSS-EDMA 轻合并](../auto/xiaomi_ax6000_nss_edma/README.md) —
