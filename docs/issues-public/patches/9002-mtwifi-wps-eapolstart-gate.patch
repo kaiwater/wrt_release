@@ -1,0 +1,14 @@
+diff --git a/mt_wifi/embedded/common/wsc.c b/mt_wifi/embedded/common/wsc.c
+index 2988ec3..7222bdc 100644
+--- a/mt_wifi/embedded/common/wsc.c
++++ b/mt_wifi/embedded/common/wsc.c
+@@ -807,7 +807,8 @@ VOID WscEAPOLStartAction(
+ 		/* Update EntryAddr again */
+ 		NdisMoveMemory(pWpsCtrl->EntryAddr, pEntry->Addr, MAC_ADDR_LEN);
+ 
+-		if (pEntry->bWscCapable == FALSE)
++		if (pEntry->bWscCapable == FALSE &&
++		    pWpsCtrl->WscConfMode != WSC_DISABLE)
+ 			pEntry->bWscCapable = TRUE;
+ 
+ 		MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_WPS, DBG_LVL_INFO, "WscEAPOLStartAction(ra%d) - send EAP-Req(Id) to "MACSTR"\n",
