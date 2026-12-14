@@ -11,3 +11,10 @@
 - 只保留与公开构建仓库相关、可复现的结论，不写现场拓扑和内部计划。
 
 公开文档命名：`YYYY-MM-DD-<topic>.md`。
+
+## 已公开文档
+
+- [mt_wifi 7.6.7.3 安全加固补丁与 RC2 测试结果](2026-12-15-mtwifi-rc2-hardening.md)
+  - 附 [9001](patches/9001-mtwifi-sae-lifecycle-hardening.patch) /
+    [9002](patches/9002-mtwifi-wps-eapolstart-gate.patch) 补丁
+- [固件测试记录](2026-12-15-firmware-test-record.md) — 构建、刷机、无线、代理与长稳结果
