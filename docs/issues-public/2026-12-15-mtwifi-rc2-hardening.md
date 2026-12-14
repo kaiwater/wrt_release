@@ -44,7 +44,21 @@ mt_wifi.ko 含 "SAE deinit waiting: total="
 
 不记录真实 SSID、信道、密钥、BSSID/MAC、内网地址。
 
-## 结果
+## 基础验收（非压测）
+
+| 项目 | 结果 |
+|---|---|
+| 四台设备启动、双频、多 SSID | ✅ 通过 |
+| DNS / OpenClash | ✅ 通过 |
+| WPA3-SAE 连续重连 | ✅ 15/15 |
+| 300 秒间隔后重连 | ✅ 3/3 |
+| 2.4G WPA2/WPA3 mixed | ✅ 3/3 |
+| `wifi reload` / 正常重启 | ✅ 通过，STA 自动回连 |
+| 内核日志 | 无 Oops/BUG/soft lockup/RCU；`SAE deinit waiting` 0 |
+
+## 单点安全测试（非压测）
+
+三台测试 AP 结果一致，未记录真实 SSID、信道、密钥、BSSID/MAC、内网地址：
 
 | 测试项 | 结果 | 判定 |
 |---|---|---|
@@ -56,7 +70,7 @@ mt_wifi.ko 含 "SAE deinit waiting: total="
 | Msg4 异常帧 | 未触发目标路径（未观察到 Msg1） | ⚠️ 待补测 |
 | 伪造 Authentication | PMF 客户端由 SA Query 保护；非 PMF 客户端仍可被移除 | ⚠️ PMF 合格 / 非 PMF 协议限制 |
 | 4-address | 未复现客户端移除 | ✅ 合格 |
-| PMF Action category | 无真实响应；抓包为周期性背景帧 | ✅ 合格 |
+| PMF Action category | AP 日志显示 `NOT_ROBUST_UNICAST_FRAME` 丢弃；0x85 的 1/3 命中与周期性背景帧重合 | ✅ 合格（背景帧误报） |
 
 补充说明：
 
