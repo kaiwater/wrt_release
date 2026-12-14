@@ -93,6 +93,14 @@ tag:         mtwifi-sae-accept-rc1 -> 6a6bdb3d
 patch:       15 files, +740/-222
 ```
 
+### RC1 `.148` 验收
+
+- 镜像 `3aa87878…`，版本 `r0+25-16d55e52bc`。
+- WPA3-SAE 15 轮重连 15/15；2.4G mixed 5/5；`wifi reload` 3/3；
+  正常重启 2/2；无 Oops/BUG/soft lockup/RCU；`SAE deinit waiting` 0。
+- 发布：`mtwifi-sae-accept-rc1`（prerelease，仅 `.148` 镜像）。
+- `.146/.144/.149` 继续运行 `7930dd1`，作为对照；`.148` 进入 24–48h soak。
+
 ## 四台扩大验证
 
 2026-12-14 05:05–05:30 用同一 `25.12-accept-delta` 基线构建并刷入四台：
