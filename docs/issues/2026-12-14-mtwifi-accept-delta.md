@@ -70,6 +70,29 @@
 - 观察：`.148` 运行 `/root/accept-soak.sh`，每 5 分钟记录内存/load/Oops/
   RCU/deinit/status53。
 
+## 最终冻结（RC1）
+
+2026-12-14 GPT 最终审计：**9001 + 9002 通过，可冻结**，当前验收范围内
+必须修改项为 0。
+
+本轮收尾：
+
+- `sae_cfg_deinit()` 增加 `pSaeCfg/pAd` 早退，覆盖 err2/err3 初始化失败。
+- 删除公开的 `sae_request_reclaim_instance()`；APCLI/repeater 的 PMKID
+  重连失败只清缓存，不再跨两次加锁回收 SAE 实例。
+- `REPEATER_CLIENT_ENTRY` 增加 `sae_auth_gen`；新 SAE 认证开始时清零，
+  成功时保存；关联恢复 `rept_PMK` 时同步恢复代次。
+- PMKSA 缓存实际被采用时统一把 `sae_auth_gen` 清零（Msg1 两个函数、四个分支）。
+- 删除 repeater 路径的 PMK 明文 hex_dump。
+
+源码记录：
+
+```text
+fork branch: 25.12-accept-delta -> 242deca1
+tag:         mtwifi-sae-accept-rc1 -> 6a6bdb3d
+patch:       15 files, +740/-222
+```
+
 ## 四台扩大验证
 
 2026-12-14 05:05–05:30 用同一 `25.12-accept-delta` 基线构建并刷入四台：

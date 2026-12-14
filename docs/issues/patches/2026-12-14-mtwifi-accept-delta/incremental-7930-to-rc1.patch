@@ -1,0 +1,191 @@
+diff -ruN old-src/mt_wifi/embedded/ap/ap_repeater.c /tmp/mtwifi-dev/mt_wifi/embedded/ap/ap_repeater.c
+--- old-src/mt_wifi/embedded/ap/ap_repeater.c	2026-12-14 15:22:13.128264530 +0800
++++ /tmp/mtwifi-dev/mt_wifi/embedded/ap/ap_repeater.c	2026-12-14 15:12:05.229536337 +0800
+@@ -1525,13 +1525,8 @@
+ 
+ 								if (CachedIdx != INVALID_PMKID_IDX) {
+ #ifdef DOT11_SAE_SUPPORT
+-									SAE_INSTANCE *pSaeIns = search_sae_instance(&pAd->SaeCfg, pReptCliEntry->CurrentAddress, pApCliEntry->MlmeAux.Bssid);
+-
+ 									MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_ERROR,
+-												"Connection falied with pmkid ,delete cache entry and sae instance \n");
+-									if (pSaeIns != NULL) {
+-										sae_request_reclaim_instance(&pAd->SaeCfg, pSaeIns);
+-									}
++												"Connection failed with pmkid, delete cache entry; SAE instance ages out\n");
+ #endif
+ 									sta_delete_pmkid_cache(pAd, pApCliEntry->MlmeAux.Bssid, ifIndex, wdev,
+ 									sec_akm, pApCliEntry->MlmeAux.Ssid, pApCliEntry->MlmeAux.SsidLen);
+diff -ruN old-src/mt_wifi/embedded/common/wsc.c /tmp/mtwifi-dev/mt_wifi/embedded/common/wsc.c
+--- old-src/mt_wifi/embedded/common/wsc.c	2026-12-14 02:24:15.000000000 +0800
++++ /tmp/mtwifi-dev/mt_wifi/embedded/common/wsc.c	2026-12-14 02:55:33.743832149 +0800
+@@ -807,7 +807,8 @@
+ 		/* Update EntryAddr again */
+ 		NdisMoveMemory(pWpsCtrl->EntryAddr, pEntry->Addr, MAC_ADDR_LEN);
+ 
+-		if (pEntry->bWscCapable == FALSE)
++		if (pEntry->bWscCapable == FALSE &&
++		    pWpsCtrl->WscConfMode != WSC_DISABLE)
+ 			pEntry->bWscCapable = TRUE;
+ 
+ 		MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_WPS, DBG_LVL_INFO, "WscEAPOLStartAction(ra%d) - send EAP-Req(Id) to "MACSTR"\n",
+diff -ruN old-src/mt_wifi/embedded/fsm/sta_mgmt_assoc.c /tmp/mtwifi-dev/mt_wifi/embedded/fsm/sta_mgmt_assoc.c
+--- old-src/mt_wifi/embedded/fsm/sta_mgmt_assoc.c	2026-12-14 02:24:15.000000000 +0800
++++ /tmp/mtwifi-dev/mt_wifi/embedded/fsm/sta_mgmt_assoc.c	2026-12-14 15:27:21.568397458 +0800
+@@ -688,9 +688,9 @@
+ 					pAPEntry->SecConfig.PmfCfg.PMFSHA256 = pEntryFromApcli->SecConfig.PmfCfg.PMFSHA256;
+ 				}
+ 				NdisMoveMemory(pAPEntry->SecConfig.PMK, rept->rept_PMK, LEN_PMK);
++				pAPEntry->SecConfig.sae_auth_gen = rept->sae_auth_gen;
+ 				pAPEntry->SecConfig.PmfCfg.MFPR = TRUE;
+ 				pAPEntry->SecConfig.PmfCfg.MFPC = TRUE;
+-				hex_dump_with_lvl("repeater mode: SecConfig.PMK:", (char *)pAPEntry->SecConfig.PMK, LEN_PMK, DBG_LVL_INFO);
+ 			}
+ #endif
+ 			pAPEntry->SecConfig.rsnxe_len = pStaCfg->MlmeAux.rsnxe_len;
+diff -ruN old-src/mt_wifi/embedded/fsm/sta_mgmt_auth.c /tmp/mtwifi-dev/mt_wifi/embedded/fsm/sta_mgmt_auth.c
+--- old-src/mt_wifi/embedded/fsm/sta_mgmt_auth.c	2026-12-14 15:22:13.128264530 +0800
++++ /tmp/mtwifi-dev/mt_wifi/embedded/fsm/sta_mgmt_auth.c	2026-12-14 15:27:21.568397458 +0800
+@@ -832,6 +832,13 @@
+ 		}
+ 	}
+ 
++#ifdef MAC_REPEATER_SUPPORT
++	if (wdev->wdev_type == WDEV_TYPE_REPEATER) {
++		pReptEntry = (REPEATER_CLIENT_ENTRY *)wdev->func_dev;
++		if (pReptEntry)
++			pReptEntry->sae_auth_gen = 0;
++	}
++#endif /* MAC_REPEATER_SUPPORT */
+ 	if (sae_auth_init(pAd, &pAd->SaeCfg, wdev->if_addr, AuthReq->Addr,
+ 		pStaCfg->MlmeAux.Bssid, sec_cfg->PSK, sec_cfg->pt_list, &sec_cfg->sae_pk, *pSae_cfg_group, pStaCfg->MlmeAux.sae_conn_type))
+ 		auth_fsm_state_transition(wdev, AUTH_FSM_WAIT_SAE, __func__);
+@@ -906,6 +913,7 @@
+ 			if (pReptEntry) {
+ 				MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_INFO, "move pmk to rept_PMK\n");
+ 				NdisMoveMemory(pReptEntry->rept_PMK, pmk, LEN_PMK);
++				pReptEntry->sae_auth_gen = auth_gen;
+ 				mlme_status = MLME_SUCCESS;
+ 			} else
+ 				mlme_status = MLME_UNSPECIFY_FAIL;
+diff -ruN old-src/mt_wifi/embedded/include/rtmp.h /tmp/mtwifi-dev/mt_wifi/embedded/include/rtmp.h
+--- old-src/mt_wifi/embedded/include/rtmp.h	2026-12-14 15:22:13.128264530 +0800
++++ /tmp/mtwifi-dev/mt_wifi/embedded/include/rtmp.h	2026-12-14 15:12:05.230536335 +0800
+@@ -5524,6 +5524,7 @@
+ #if defined(DOT11_SAE_SUPPORT) || defined(SUPP_SAE_SUPPORT)
+ 	UCHAR sae_cfg_group;
+ 	UCHAR rept_PMK[LEN_MAX_PMK]; /* Will move rept_PMK to pMacEntry->PMK after repeater's pMacEntry is created.*/
++	UINT32 sae_auth_gen; /* Generation of the SAE exchange that produced rept_PMK. */
+ #endif
+ #ifdef CONFIG_OWE_SUPPORT
+ 	UCHAR curr_owe_group;
+diff -ruN old-src/mt_wifi/embedded/include/security/sae.h /tmp/mtwifi-dev/mt_wifi/embedded/include/security/sae.h
+--- old-src/mt_wifi/embedded/include/security/sae.h	2026-12-14 15:22:13.128264530 +0800
++++ /tmp/mtwifi-dev/mt_wifi/embedded/include/security/sae.h	2026-12-14 15:12:05.228536338 +0800
+@@ -65,10 +65,6 @@
+ VOID delete_sae_instance(
+ 	IN SAE_INSTANCE *pSaeIns);
+ 
+-VOID sae_request_reclaim_instance(
+-	IN SAE_CFG *pSaeCfg,
+-	IN SAE_INSTANCE *pSaeIns);
+-
+ UCHAR set_sae_instance_removable(
+ 	IN SAE_CFG * pSaeCfg,
+ 	IN UCHAR *own_mac,
+diff -ruN old-src/mt_wifi/embedded/security/cmm_wpa.c /tmp/mtwifi-dev/mt_wifi/embedded/security/cmm_wpa.c
+--- old-src/mt_wifi/embedded/security/cmm_wpa.c	2026-12-14 15:22:13.128264530 +0800
++++ /tmp/mtwifi-dev/mt_wifi/embedded/security/cmm_wpa.c	2026-12-14 15:27:21.569397458 +0800
+@@ -5220,6 +5220,7 @@
+ 		key_data_ptr[5] = 0x04;
+ 		NdisMoveMemory(key_data_ptr + 6, pSecConfig->pmkid, LEN_PMKID);
+ 		NdisMoveMemory(&pSecConfig->PMK, pSecConfig->pmk_cache, pmk_len);
++		pSecConfig->sae_auth_gen = 0;
+ 		key_data_ptr[1] = 0x14;/* 4+LEN_PMKID*/
+ 		INC_UINT16_TO_ARRARY(key_data_len_ptr, 6 + LEN_PMKID);
+ 		INC_UINT16_TO_ARRARY(pEapolFrame->Body_Len, 6 + LEN_PMKID);
+@@ -5278,6 +5279,7 @@
+ 		} else {
+ 			NdisMoveMemory(key_data_ptr + 6, pSecConfig->pmkid, LEN_PMKID);
+ 			NdisMoveMemory(&pSecConfig->PMK, pSecConfig->pmk_cache, LEN_PMK);
++		pSecConfig->sae_auth_gen = 0;
+ 			MTWF_DBG(pAd, DBG_CAT_SEC, DBG_SUBCAT_ALL, DBG_LVL_INFO,
+ 					" PMKID found for WPA2PSK/WPA3PSK\n");
+ 		}
+@@ -6183,12 +6185,14 @@
+ 		if (is_pmkid_cache_in_sec_config(pSecConfig)) {
+ 			MTWF_DBG(pAd, DBG_CAT_SEC, DBG_SUBCAT_ALL, DBG_LVL_INFO, "PMKID cached copy PMK from it\n");
+ 			NdisMoveMemory(pSecConfig->PMK, pSecConfig->pmk_cache, LEN_PMK);
++			pSecConfig->sae_auth_gen = 0;
+ 		}
+ 	} else
+ #endif /* MAP_R3 */
+ #endif /* CONFIG_MAP_SUPPORT */
+ 	if (is_pmkid_cache_in_sec_config(pSecConfig)) {
+ 		NdisMoveMemory(pSecConfig->PMK, pSecConfig->pmk_cache, LEN_PMK);
++		pSecConfig->sae_auth_gen = 0;
+ 	}
+ 
+ 	if (IS_AKM_OWE(pSecConfig->AKMMap) && (pSecConfig->key_deri_alg == SEC_KEY_DERI_SHA384))
+diff -ruN old-src/mt_wifi/embedded/security/sae.c /tmp/mtwifi-dev/mt_wifi/embedded/security/sae.c
+--- old-src/mt_wifi/embedded/security/sae.c	2026-12-14 15:22:13.128264530 +0800
++++ /tmp/mtwifi-dev/mt_wifi/embedded/security/sae.c	2026-12-14 15:20:09.213246542 +0800
+@@ -368,7 +368,17 @@
+ 	UINT32 i;
+ 	UINT32 rounds = 0;
+ 	UINT32 remaining = 0;
+-	UINT16 wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
++	UINT16 wtbl_max_num;
++
++	/* The init-failure err3 path releases the generic timer list before
++	 * UserCfgExit() reaches this function.  At that point no auth frame has
++	 * been processed and total_ins is zero, so only the early-init guard is
++	 * needed here.  pAd is assigned first in sae_cfg_init().
++	 */
++	if (!pSaeCfg || !pSaeCfg->pAd)
++		return;
++
++	wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
+ 
+ 	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
+ 	pSaeCfg->shutting_down = TRUE;
+@@ -494,22 +504,6 @@
+ 	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
+ }
+ 
+-VOID sae_request_reclaim_instance(
+-	IN SAE_CFG *pSaeCfg,
+-	IN SAE_INSTANCE *pSaeIns)
+-{
+-	UINT16 wtbl_max_num;
+-
+-	if (!pSaeCfg || !pSaeIns)
+-		return;
+-	wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
+-	if (pSaeIns < &pSaeCfg->sae_ins[0] || pSaeIns >= &pSaeCfg->sae_ins[wtbl_max_num])
+-		return;
+-	if (pSaeIns->pParentSaeCfg != pSaeCfg)
+-		return;
+-	sae_request_reclaim(pSaeIns);
+-}
+-
+ static UCHAR delete_all_removable_sae_instance(
+ 	IN SAE_CFG * pSaeCfg)
+ {
+diff -ruN old-src/mt_wifi/embedded/sta/sta.c /tmp/mtwifi-dev/mt_wifi/embedded/sta/sta.c
+--- old-src/mt_wifi/embedded/sta/sta.c	2026-12-14 15:22:13.129264530 +0800
++++ /tmp/mtwifi-dev/mt_wifi/embedded/sta/sta.c	2026-12-14 15:12:05.229536337 +0800
+@@ -3135,12 +3135,8 @@
+ 							sec_akm, pApCliEntry->MlmeAux.Ssid, pApCliEntry->MlmeAux.SsidLen);
+ 						if (cached_idx != INVALID_PMKID_IDX) {
+ #if defined(DOT11_SAE_SUPPORT) || defined(SUPP_SAE_SUPPORT)
+-							SAE_INSTANCE *pSaeIns = search_sae_instance(&pAd->SaeCfg, pApCliEntry->wdev.if_addr, pApCliEntry->MlmeAux.Bssid);
+ 							MTWF_DBG(pAd, DBG_CAT_SEC, CATSEC_SAE, DBG_LVL_ERROR,
+-										"Reconnection falied with pmkid ,delete cache entry and sae instance \n");
+-
+-							if (pSaeIns != NULL)
+-								sae_request_reclaim_instance(&pAd->SaeCfg, pSaeIns);
++										"Reconnection failed with pmkid, delete cache entry; SAE instance ages out\n");
+ #endif
+ 								sta_delete_pmkid_cache(pAd, pApCliEntry->MlmeAux.Bssid, if_index, wdev,
+ 								sec_akm, pApCliEntry->MlmeAux.Ssid, pApCliEntry->MlmeAux.SsidLen);
