@@ -6,7 +6,7 @@
   决策约束、盘点清单与附录
 - [附录 A · 多 Agent 职责分工](handoff-2026-12-02-agent-roles.md) — 「构建 + 跟踪」与
   「调查（按 case）」的范围、共享技能与交接方式
-- [附录 B · 调查 case 索引](issues/README.md) — case 生命周期、模板与当前 case
+- 附录 B · 调查 case 索引 — 内部 `docs/issues/` 只在本机；公开内容见 [issues-public](issues-public/README.md)
 - 附录 C · 发布历史与基线 — `tools/release-baseline.tsv` + `changelogs/`（数据，不是文档）
 - [附录 D · 会话交接：构建与跟踪](handoff-2026-12-01-build-and-tracking.md) — 构建体系、
   当前发布进度、上游跟踪与常用命令
@@ -27,5 +27,5 @@
 ## 其它
 
 - `api/`：接口与脚本说明
-- `issues/`：调查 case（按 case 一个文件，见 `issues/README.md`）
+- `issues/`：内部调查 case，只在本机；公开内容放 `issues-public/`
 - `proposals/`：方案草案
