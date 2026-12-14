@@ -3,13 +3,13 @@
 > 窗口：04:08–04:15 CST，Kismet 全程停止，结束后已恢复。
 > 只对当前目标 AP 发 05/06；未碰其他 AP 的 05/06。
 > 注入网卡：`kismon1`（MT7612U / mt76x2u，monitor/radiotap，19 dBm）。
-> 客户端网卡：`wlx90de80cb91b5`（MT76x2U），测试后 MAC 恢复。
+> 客户端网卡：`<CLIENT_IFACE>`（MT76x2U），测试后 MAC 恢复。
 
-## 192.168.2.144（RAX3000Me）
+## <AP-144>（RAX3000Me）
 
 目标：
-- 2.4G `3000M-2.4G` `3E:21:0C:F0:E4:9B` ch9，mixed
-- 5G `Xiaomi_A4_5G` `0A:FC:CE:C7:47:9E` ch44，WPA3 SAE
+- 2.4G `3000M-2.4G` `<BSSID-144-2G>` ch9，mixed
+- 5G `Xiaomi_A4_5G` `<BSSID-144-5G>` ch44，WPA3 SAE
 
 | 用例 | 结果 | AP 重启 |
 |---|---|---|
@@ -30,11 +30,11 @@
 - AP dmesg 未出现 `build_owe_dh_ie`、`WPABuildPairMsg4`、`NULL pointer`、panic；`/proc/uptime` 15175s（测试窗口内未重启）。
 - 当前实际 active master SSIDs 13 个（目标 2 个均在）；多于仅目标 SSID。
 
-## 192.168.2.148（RAX3000M 256M，主 AP）
+## <AP-148>（RAX3000M 256M，主 AP）
 
 目标：
-- 2.4G `Xiaomi_A4CC` `F2:62:5A:CA:99:F7` ch13，mixed，hidden
-- 5G `3000M` `02:F1:0A:CC:53:7F` ch40，WPA3 SAE
+- 2.4G `Xiaomi_A4CC` `<BSSID-148-2G>` ch13，mixed，hidden
+- 5G `3000M` `<BSSID-148-5G>` ch40，WPA3 SAE
 
 | 用例 | 结果 | AP 重启 |
 |---|---|---|
