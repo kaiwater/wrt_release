@@ -1,0 +1,164 @@
+diff --git a/mt_wifi/embedded/ap/ap.c b/mt_wifi/embedded/ap/ap.c
+index 7affdf4..f8a2c53 100644
+--- a/mt_wifi/embedded/ap/ap.c
++++ b/mt_wifi/embedded/ap/ap.c
+@@ -4028,7 +4028,7 @@ VOID MacTableMaintenance(RTMP_ADAPTER *pAd)
+ 		if ( pEntry->RssiSample.Rssi_Updated && pMbss->RssiLowForStaKickOut &&
+ 			(avgRssi < pMbss->RssiLowForStaKickOut)) {
+ 			bDisconnectSta = TRUE;
+-			MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_NOTICE,
++			MTWF_DBG_RL(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_NOTICE,
+ 					 "Disassoc STA "MACSTR", RSSI Kickout Thres[%d]-[%d]\n",
+ 					  MAC2STR(pEntry->Addr), pMbss->RssiLowForStaKickOut,	avgRssi);
+ #ifdef WIFI_DIAG
+diff --git a/mt_wifi/embedded/common/wifi_sys_info.c b/mt_wifi/embedded/common/wifi_sys_info.c
+index 8bedcd3..8026f2d 100644
+--- a/mt_wifi/embedded/common/wifi_sys_info.c
++++ b/mt_wifi/embedded/common/wifi_sys_info.c
+@@ -999,7 +999,7 @@ INT wifi_sys_disconn_act(struct wifi_dev *wdev, struct _MAC_TABLE_ENTRY *entry)
+ 		return FALSE;
+ 	}
+ 	os_zero_mem(wsys, sizeof(struct WIFI_SYS_CTRL));
+-	MTWF_DBG(ad, DBG_CAT_INIT, DBG_SUBCAT_ALL, DBG_LVL_WARN, " wdev_idx=%d\n", wdev->wdev_idx);
++	MTWF_DBG_RL(ad, DBG_CAT_INIT, DBG_SUBCAT_ALL, DBG_LVL_WARN, " wdev_idx=%d\n", wdev->wdev_idx);
+ 	new_sta = &wsys->StaRecCtrl;
+ 
+ 	if (!wifi_sys_op_lock(wdev)) {
+diff --git a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+index d974435..89e7dbd 100644
+--- a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+@@ -753,7 +753,7 @@ static USHORT APBuildAssociation
+ 				if (StatusCode != MLME_SUCCESS) {
+ 					/* send wireless event - for RSN IE sanity check fail */
+ 					RTMPSendWirelessEvent(pAd, IW_RSNIE_SANITY_FAIL_EVENT_FLAG, pEntry->Addr, 0, 0);
+-					MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_ERROR, "invalid status code(%d) !!!\n", StatusCode);
++					MTWF_DBG_RL(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_ERROR, "invalid status code(%d) !!!\n", StatusCode);
+ 					return StatusCode;
+ 				}
+ 
+@@ -1769,7 +1769,7 @@ static VOID ap_cmm_peer_assoc_req_action(
+ 				  MAC2STR(ie_list->Addr2));
+ 		goto LabelOK;
+ 	} else
+-		MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_NOTICE,
++		MTWF_DBG_RL(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_NOTICE,
+ 				 " Recv Assoc from STA - "MACSTR"\n",
+ 				  MAC2STR(ie_list->Addr2));
+ 
+@@ -2298,7 +2298,7 @@ SendAssocResponse:
+ 	}
+ #endif /* MAP_R3 */
+ 
+-	MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_NOTICE,
++	MTWF_DBG_RL(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_NOTICE,
+ 			 "%s Send %s response (Status=%d)...\n",
+ 			  sAssoc, sAssoc, StatusCode);
+ 	Aid |= 0xc000; /* 2 most significant bits should be ON */
+diff --git a/mt_wifi/embedded/fsm/ap_mgmt_auth.c b/mt_wifi/embedded/fsm/ap_mgmt_auth.c
+index ba3aa3d..85d91d5 100644
+--- a/mt_wifi/embedded/fsm/ap_mgmt_auth.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_auth.c
+@@ -1413,7 +1413,7 @@ VOID ap_peer_auth_req_at_idle_action(RTMP_ADAPTER *pAd, MLME_QUEUE_ELEM *Elem)
+ 			if (pEntry)
+ 				MacTableDeleteEntry(pAd, pEntry->wcid, pEntry->Addr);
+ 
+-			MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_WARN, "AUTH -Wrong algorithm Alg=%d, Seq=%d\n",
++			MTWF_DBG_RL(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_WARN, "AUTH -Wrong algorithm Alg=%d, Seq=%d\n",
+ 					 pAuth_info->auth_alg, pAuth_info->auth_seq);
+ 		}
+ 	os_free_mem(pAuth_info);
+diff --git a/mt_wifi/embedded/mgmt/mgmt_entrytb.c b/mt_wifi/embedded/mgmt/mgmt_entrytb.c
+index fbdd453..0f65a9c 100644
+--- a/mt_wifi/embedded/mgmt/mgmt_entrytb.c
++++ b/mt_wifi/embedded/mgmt/mgmt_entrytb.c
+@@ -1573,7 +1573,7 @@ MAC_TABLE_ENTRY *MacTableInsertEntry(
+ 
+ #ifdef MTFWD
+ 			if (IS_ENTRY_CLIENT(pEntry)) {
+-				MTWF_DBG(pAd, DBG_CAT_MLME, CATMLME_WTBL, DBG_LVL_WARN, "New Sta:"MACSTR"\n", MAC2STR(pEntry->Addr));
++				MTWF_DBG_RL(pAd, DBG_CAT_MLME, CATMLME_WTBL, DBG_LVL_WARN, "New Sta:"MACSTR"\n", MAC2STR(pEntry->Addr));
+ 				RtmpOSWrielessEventSend(pEntry->wdev->if_dev,
+ 							RT_WLAN_EVENT_CUSTOM,
+ 							FWD_CMD_ADD_TX_SRC,
+@@ -1953,7 +1953,7 @@ BOOLEAN MacTableDeleteEntry(RTMP_ADAPTER *pAd, USHORT wcid, UCHAR *pAddr)
+ #endif /* CONFIG_WIFI_PKT_FWD */
+ 
+ #ifdef MTFWD
+-		MTWF_DBG(pAd, DBG_CAT_MLME, CATMLME_WTBL, DBG_LVL_WARN, "Del Sta:"MACSTR"\n", MAC2STR(pEntry->Addr));
++		MTWF_DBG_RL(pAd, DBG_CAT_MLME, CATMLME_WTBL, DBG_LVL_WARN, "Del Sta:"MACSTR"\n", MAC2STR(pEntry->Addr));
+ 		if (pEntry->wdev)
+ 			if_dev = pEntry->wdev->if_dev;
+ #ifdef MAC_REPEATER_SUPPORT
+@@ -2824,7 +2824,7 @@ UINT16 entrytb_aid_aquire(struct _aid_info *aid_info)
+ 	for (aid = aid_info->aid_allocate_from_idx; aid <= aid_info->max_aid; aid++) {
+ 		if (!aid_is_assigned(aid_info, aid)) {
+ 			aid_set(aid_info, aid);
+-			MTWF_LOG(DBG_CAT_ALL, CATMLME_WTBL, DBG_LVL_WARN,
++			MTWF_LOG_RL(DBG_CAT_ALL, CATMLME_WTBL, DBG_LVL_WARN,
+ 					 ("%s(): found non-occupied aid:%d, allocated from:%d\n",
+ 					  __func__, aid, aid_info->aid_allocate_from_idx));
+ 			break;
+diff --git a/mt_wifi/embedded/security/cmm_wpa.c b/mt_wifi/embedded/security/cmm_wpa.c
+index de3db35..203c45a 100644
+--- a/mt_wifi/embedded/security/cmm_wpa.c
++++ b/mt_wifi/embedded/security/cmm_wpa.c
+@@ -3096,7 +3096,7 @@ UINT WPAValidateRSNIE (
+ 			IS_CIPHER_WEP(pSecConfigEntry->PairwiseCipher))
+ 			return MLME_SUCCESS;
+ 		else {
+-			MTWF_DBG(NULL, DBG_CAT_SEC, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
++			MTWF_DBG_RL(NULL, DBG_CAT_SEC, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+ 			"Encryption of the AP can't allow sta with use None Encryptype access\n");
+ 			return MLME_CANNOT_SUPPORT_CAP;
+ 		}
+diff --git a/mt_wifi/include/common/debug.h b/mt_wifi/include/common/debug.h
+index ab03ba0..18c72ba 100644
+--- a/mt_wifi/include/common/debug.h
++++ b/mt_wifi/include/common/debug.h
+@@ -30,6 +30,9 @@
+ #ifndef __DEBUG_H__
+ #define __DEBUG_H__
+ 
++#ifdef DBG
++#include <linux/ratelimit.h>
++#endif
+ 
+ /* */
+ /*  Debug information verbosity: lower values indicate higher urgency */
+@@ -226,10 +229,35 @@ extern UINT32		DebugSubCategory[DBG_LVL_MAX + 1][32];
+ 			MTWF_PRINT(__VA_ARGS__);	\
+ 	} while (0)
+ 
++/* Per-callsite rate-limited variants: preserve the original DBG compile
++ * condition and category/subcategory filter order before consuming a token.
++ */
++#define MTWF_DBG_RL(pAd, Category, SubCategory, Level, ...)	\
++	do {	\
++		if (((0x1 << (Category)) & (DebugCategory))	\
++			&& ((SubCategory) & (DebugSubCategory[(Level)][(Category)]))) {	\
++			static DEFINE_RATELIMIT_STATE(_mtwf_dbg_rl, 5 * HZ, 5);	\
++			if (___ratelimit(&_mtwf_dbg_rl, __func__))	\
++				MTWF_DBG(pAd, Category, SubCategory, Level, __VA_ARGS__);	\
++		}	\
++	} while (0)
++
++#define MTWF_LOG_RL(Category, SubCategory, Level, Fmt)	\
++	do {	\
++		if (((0x1 << (Category)) & (DebugCategory))	\
++			&& ((SubCategory) & (DebugSubCategory[(Level)][(Category)]))) {	\
++			static DEFINE_RATELIMIT_STATE(_mtwf_log_rl, 5 * HZ, 5);	\
++			if (___ratelimit(&_mtwf_log_rl, __func__))	\
++				MTWF_PRINT Fmt;	\
++		}	\
++	} while (0)
++
+ #else
+ #define MTWF_LOG(Category, SubCategory, Level, Fmt)
+ #define MTWF_DBG(pAd, Category, SubCategory, Level, ...)
+ #define MTWF_DBG_NP(Category, SubCategory, Level, ...)
++#define MTWF_DBG_RL(pAd, Category, SubCategory, Level, ...)
++#define MTWF_LOG_RL(Category, SubCategory, Level, Fmt)
+ #endif
+ 
+ void hex_dump(char *str, unsigned char *pSrcBufVA, unsigned int SrcBufLen);

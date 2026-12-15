@@ -17,3 +17,6 @@
 - [mt_wifi 7.6.7.3 安全加固补丁与 RC2 测试结果](2026-12-15-mtwifi-rc2-hardening.md)
   - 附 [9001](patches/9001-mtwifi-sae-lifecycle-hardening.patch) /
     [9002](patches/9002-mtwifi-wps-eapolstart-gate.patch) 补丁
+- [mt_wifi 7.6.7.3 v1.1：日志限速与 console 性能验收](2026-12-15-mtwifi-v1.1-log-ratelimit.md)
+  - 附 [9004](patches/9004-mtwifi-pmf-notrobust-log-ratelimit.patch) /
+    [9005](patches/9005-mtwifi-rate-limit-highfreq-mgmt-logs.patch) 补丁
