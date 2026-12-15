@@ -51,3 +51,7 @@ kaiwater/wrt_release	26.12.11_07.02.23_aliyun_ap8220_2g_libwrt	66866639e6e5	LibW
 kaiwater/wrt_release	26.12.11_07.23.39_jdcloud_ipq60xx_libwrt	66866639e6e5	LibWrt 25.12-nss, kernel 6.12.121, mac80211 6.18.67, base tools, AX6600, OpenClash geo
 kaiwater/wrt_release	26.12.11_07.54.38_xiaomi_ax3600_libwrt	66866639e6e5	LibWrt 25.12-nss, kernel 6.12.121, mac80211 6.18.67, base tools, AX3600
 kaiwater/immortalwrt-mt798x-build	build-20261213-5	b011f5a826ec18711c73898ed00b5c1b6232d365	chasey 042-056 security baseline; local build 6f52f74 (256M/uboot/dropbear/8001)
+kaiwater/wrt_release	26.12.16_03.00.51_aliyun_ap8220_libwrt	0baf5dbda595	LibWrt 25.12-nss, kernel 6.12.121, Dropbear 2026.95-r1 CVE-2026-146431, AP8220 1G
+kaiwater/wrt_release	26.12.16_03.23.58_aliyun_ap8220_1g_oc_libwrt	0baf5dbda595	LibWrt 25.12-nss, kernel 6.12.121, Dropbear 2026.95-r1, AP8220 1G OpenClash
+kaiwater/wrt_release	26.12.16_03.44.07_jdcloud_ipq60xx_libwrt	0baf5dbda595	LibWrt 25.12-nss, kernel 6.12.121, Dropbear 2026.95-r1, AX6600
+kaiwater/wrt_release	26.12.16_04.09.18_xiaomi_ax3600_libwrt	0baf5dbda595	LibWrt 25.12-nss, kernel 6.12.121, Dropbear 2026.95-r1, AX3600

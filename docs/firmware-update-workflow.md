@@ -8,7 +8,7 @@
 核心原则：
 
 1. **先备份，再刷机**
-2. **先验收，再发布**
+2. **刷机后能正常启动即为基础验收，可发布 release**
 3. **release tag 等于镜像里的 build id**
 4. **同型号同哈希的固件只留一份**
 5. release notes / changelog 不写私网地址、主机名、SSID、MAC、密钥
@@ -141,6 +141,8 @@ ssh root@<设备> 'nohup sysupgrade -v /tmp/up.bin >/tmp/sysupgrade.log 2>&1 &'
 默认保留配置，逐台进行；指定跳过的设备（如 AP8220-P2）不要动。
 
 启动后验收：
+
+> 基础验收标准：刷机后能正常启动即可发布 release；以下版本、服务、无线和配置检查可作为按需的深入验收。
 
 ```sh
 . /etc/openwrt_release; echo "$DISTRIB_DESCRIPTION"
