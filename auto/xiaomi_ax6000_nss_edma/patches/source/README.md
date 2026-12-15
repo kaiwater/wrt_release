@@ -21,3 +21,7 @@ git -C "$SRC_DIR" apply "$patch"
   - `platform.sh` 里 AX6000 的 `CI_KERN_UBIPART` 改成 `rootfs`
   - `xiaomi_initramfs_prepare()` 允许没有 `ubi_kernel` 分区（合并布局）
   - 这样新镜像自己的 tar `.bin` sysupgrade 才能在合并布局上工作
+- `0003-dropbear-2026.95-cve-2026-146431.patch`
+  - Dropbear 2026.94-r4 → 2026.95-r1（CVE-2026-146431 ECDSA 时序侧信道）
+  - 采用上游 OpenWrt `d8db73cb91` 的 2026.95 更新：删除已合入的
+    001/002/003 补丁，更新 100/130/160 补丁，PKG_HASH 同步

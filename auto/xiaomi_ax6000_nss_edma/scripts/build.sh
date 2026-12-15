@@ -101,9 +101,15 @@ fi
 
 if [ -n "$REF" ]; then
 	log "checking out requested ref: $REF"
-	retry 3 git -C "$SRC_DIR" fetch --depth 1 origin "$REF" ||
-		die "failed to fetch ref $REF"
-	git -C "$SRC_DIR" checkout --detach FETCH_HEAD
+	# Prefer a commit already present locally: upstream force-push/rebase
+	# can make an old pinned commit unfetchable by SHA after the branch moved.
+	if git -C "$SRC_DIR" cat-file -e "${REF}^{commit}" 2>/dev/null; then
+		git -C "$SRC_DIR" checkout --detach "$REF"
+	else
+		retry 3 git -C "$SRC_DIR" fetch --depth 1 origin "$REF" ||
+			die "failed to fetch ref $REF"
+		git -C "$SRC_DIR" checkout --detach FETCH_HEAD
+	fi
 fi
 
 SOURCE_REV=$(git -C "$SRC_DIR" rev-parse HEAD)

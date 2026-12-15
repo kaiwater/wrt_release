@@ -77,17 +77,34 @@ firmware/                扁平输出，供 Actions 使用
 AX6600 / CS-02     iCloud/ax6600
 AP8220             iCloud/ap8220
 AX3600             iCloud/ax3600
+AX6000 / NSS-EDMA  iCloud/ax6000/firmware
 BE12 Pro           iCloud/be12pro
 RAX3000M / WR30U   iCloud/rax3000m
 ```
 
-配置备份：
+配置备份（命名 `YYYYMMDD-HHMMSS-<hostname>.tar.gz`）：
 
 ```bash
-ssh root@<设备> 'f=/tmp/backup-<名称>-$(date +%F).tar.gz; sysupgrade -b $f'
-scp root@<设备>:/tmp/backup-...gz "<iCloud 目录>/"
-shasum -a 256 "<iCloud 目录>/backup-...gz"    # 与设备上输出比对
+ts=$(date +%Y%m%d-%H%M%S)
+host=$(ssh root@<设备> 'cat /proc/sys/kernel/hostname')
+ssh root@<设备> "sysupgrade -b /tmp/${ts}-${host}.tar.gz"
+ssh root@<设备> "cat /tmp/${ts}-${host}.tar.gz" > "<iCloud 目录>/${ts}-${host}.tar.gz"
+shasum -a 256 "<iCloud 目录>/${ts}-${host}.tar.gz"
+# 与设备上 sha256sum /tmp/${ts}-${host}.tar.gz 比对
 ```
+
+AX6000 的 `iCloud/ax6000/firmware/` 只保留一个用于升级/回退的
+`*-squashfs-sysupgrade.bin`，以及升级前系统备份
+`YYYYMMDD-HHMMSS-<hostname>.tar.gz`；factory/initramfs 镜像留在本地构建输出
+和 GitHub release，不放进 iCloud firmware 目录。可直接用：
+
+```bash
+DEV=root@<设备> \
+ICLOUD_DIR="$HOME/Library/Mobile Documents/com~apple~CloudDocs/ax6000/firmware" \
+auto/xiaomi_ax6000_nss_edma/scripts/archive-icloud.sh <openwrt-...-squashfs-sysupgrade.bin>
+```
+
+必须在刷机前执行，保证备份是升级前的系统。
 
 ### AX6600 额外门禁
 
@@ -131,6 +148,25 @@ iw dev | grep -c Interface
 - 对应服务正常（ksmbd / haproxy / PassWall 名单）
 - 无线接口数量正常
 
+### 无线 profile / BSSID 保留
+
+`/etc/wireless/mediatek/DBDC_card0.dat`、`mt7981.dbdc.b0.dat`、`mt7981.dbdc.b1.dat` 是 per-device profile，内含 `MacAddress` / `MacAddress1..N`，由 `/root/rmac.sh` 维护。刷机前后只 preserve/restore **同一台** 的文件，禁止从另一台复制；profile 缺失时在目标机运行 `/root/rmac.sh` 生成随机本地管理 MAC，或恢复该机自己的 `/root/rmac-backup-*.tar.gz`。验收时用 `strings ... | grep '^MacAddress'` 和 `md5sum` 对比两台，确认 BSSID 不重复。详见 `issues/2026-12-07-rax3000m-bssid-clone-storm.md`。
+
+### mtwifi 无线页面
+
+`luci-app-mtwifi-cfg` 的 `mtwifi` 无线页由 `/etc/uci-defaults/luci-app-mtwifi-cfg.default` 从 `/usr/share/luci-app-mtwifi-cfg/wireless-mtk.js` 移入 `/www/luci-static/resources/view/network/wireless.js`。如果升级后 Wireless 页只显示“某些信道可能被限制为仅限室内使用…”，看不到信道/beacon，说明这个 uci-defaults 没执行；手动执行：
+
+```sh
+sh /etc/uci-defaults/luci-app-mtwifi-cfg.default
+rm -rf /tmp/luci-modulecache /tmp/luci-indexcache*
+```
+
+文件大小可作判断：标准页约 86.7KB，`mtwifi` 页约 94.9KB。
+
+浏览器可能缓存了旧的 86.7KB 标准页（`?v=` 是 LuCI 版本号，不是文件哈希，替换文件不会自动失效）。换页后需要硬刷新：Chrome `Cmd/Ctrl+Shift+R`，或 DevTools → Network 勾选 Disable cache 后刷新；否则页面会停在“加载视图中…”或字段空白。可在 DevTools → Network 里看 `wireless.js` 的 `encodedBodySize` 是否为 94.9KB。
+
+RAX 构建的 `stamp-version.sh` 会写入 `99-luci-version-commit` uci-defaults，把 `/etc/wrt_release` 的 `SOURCE_REV` 追加到 `/usr/share/ucode/luci/template/header.ut` 和 Argon `head.ut` 的 `luci.js?v=`，所以新构建的 `wireless.js` URL 自带 commit，浏览器缓存自动失效；同一构建内手动替换页面仍需硬刷新或手动追加版本。详见 `issues/2026-12-07-mtwifi-wireless-page-cache.md`。
+
 ---
 
 ## 5. 归档
@@ -138,8 +174,11 @@ iw dev | grep -c Interface
 ```text
 firmware-<MODEL>-<YYYYMMDD>.bin                 通用固件
 libwrt-...-<日期>.bin / ...-20261128.itb        原始资产名 + 日期
-backup-<名称>-<YYYY-MM-DD>.tar.gz               配置备份
+YYYYMMDD-HHMMSS-<hostname>.tar.gz              升级前配置备份
 ```
+
+AX6000 iCloud `ax6000/firmware/` 仅保留一个
+`*-squashfs-sysupgrade.bin` + 上述备份；不重复放 factory/initramfs。
 
 规则：
 

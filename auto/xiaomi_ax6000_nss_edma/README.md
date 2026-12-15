@@ -84,6 +84,10 @@ auto/xiaomi_ax6000_nss_edma/
 如果上游或 feed 漂移导致某个包找不到，`build.sh` 会在 `make defconfig` 后
 列出所有被丢掉的 `CONFIG_...=y` 并直接失败，不会悄悄产出缺包镜像。
 
+安全更新：`patches/source/0003-dropbear-2026.95-cve-2026-146431.patch`
+把 nss-edma 树的 Dropbear 从 2026.94-r4 升到 2026.95-r1，修复
+CVE-2026-146431（ECDSA 签名时序侧信道）。
+
 ## 4. 本地 Lima 构建
 
 源码树 + 工具链 + `build_dir` 大约需要 25–30 GB；`dl/` 和 `ccache` 建议放到
@@ -228,6 +232,27 @@ sync
 ```
 
 `mtd11` = `0:appsbl`，`mtd12` = `0:appsbl_1`；两个槽都 verify 通过后再重启。
+
+### 7.4 iCloud 归档约定
+
+`~/Library/Mobile Documents/com~apple~CloudDocs/ax6000/firmware/` 只保留：
+
+- 一个用于升级/回退的固件：
+  `openwrt-qualcommax-ipq50xx-xiaomi_ax6000-squashfs-sysupgrade.bin`
+- 升级前系统备份：`YYYYMMDD-HHMMSS-<hostname>.tar.gz`
+- `SHA256SUMS`
+
+factory `.ubi` / initramfs 镜像留在本地构建输出和 GitHub release，不进
+iCloud firmware 目录。刷机前先跑：
+
+```bash
+DEV=root@<device> \
+ICLOUD_DIR="$HOME/Library/Mobile Documents/com~apple~CloudDocs/ax6000/firmware" \
+./scripts/archive-icloud.sh <openwrt-...-squashfs-sysupgrade.bin>
+```
+
+脚本会在设备上执行 `sysupgrade -b` 抓升级前配置、按上面的命名保存到 iCloud，
+删除 firmware 目录里旧的 `.bin/.ubi/.itb`，并重写 `SHA256SUMS`。
 
 刷机前至少确认：
 
