@@ -775,23 +775,50 @@ fix_config_generate_board_json() {
 fix_luci_wireless_uptime() {
     # iwinfo 的 assoclist 已返回 connected_time，但当前 LuCI 无线页不显示；
     # 补上 STA 的“已运行时长”列，并同步调整 Disconnect 列的表头计数。
+    # 同时给 luci.js 引用加缓存版本后缀，避免热修/重建后浏览器仍用旧 JS。
     local feed="$BUILD_DIR/feeds/luci"
     local file="$feed/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js"
+    local header="$feed/modules/luci-base/ucode/template/header.ut"
+    local argon_header="$feed/themes/luci-theme-argon/ucode/template/themes/argon/header.ut"
     local patch_file="$BASE_PATH/patches/luci-mod-network-wireless-uptime.patch"
+    local header_patch="$BASE_PATH/patches/luci-base-header-uptime-version.patch"
+    local argon_patch="$BASE_PATH/patches/luci-theme-argon-header-uptime-version.patch"
 
-    [ -f "$file" ] || return 0
-    if grep -q "bss.connected_time" "$file"; then
-        return 0
+    if [ -f "$file" ] && ! grep -q "bss.connected_time" "$file"; then
+        if [ ! -f "$patch_file" ]; then
+            echo "错误：未找到 LuCI 无线在线时长补丁：$patch_file" >&2
+            return 1
+        fi
+        if ! patch --batch --fuzz=0 -p1 -d "$feed" < "$patch_file" >/dev/null; then
+            echo "错误：应用 LuCI 无线在线时长补丁失败" >&2
+            return 1
+        fi
+        echo "已应用 LuCI 无线页 STA 在线时长补丁。"
     fi
-    if [ ! -f "$patch_file" ]; then
-        echo "错误：未找到 LuCI 无线在线时长补丁：$patch_file" >&2
-        return 1
+
+    if [ -f "$header" ] && ! grep -q "pkgs_update_time }}-uptime1" "$header"; then
+        if [ ! -f "$header_patch" ]; then
+            echo "错误：未找到 LuCI header 缓存版本补丁：$header_patch" >&2
+            return 1
+        fi
+        if ! patch --batch --fuzz=0 -p1 -d "$feed" < "$header_patch" >/dev/null; then
+            echo "错误：应用 LuCI header 缓存版本补丁失败" >&2
+            return 1
+        fi
+        echo "已应用 LuCI header 缓存版本后缀。"
     fi
-    if ! patch --batch --fuzz=0 -p1 -d "$feed" < "$patch_file" >/dev/null; then
-        echo "错误：应用 LuCI 无线在线时长补丁失败" >&2
-        return 1
+
+    if [ -f "$argon_header" ] && ! grep -q "version.luciversion }}-uptime1" "$argon_header"; then
+        if [ ! -f "$argon_patch" ]; then
+            echo "错误：未找到 LuCI Argon header 缓存版本补丁：$argon_patch" >&2
+            return 1
+        fi
+        if ! patch --batch --fuzz=0 -p1 -d "$feed" < "$argon_patch" >/dev/null; then
+            echo "错误：应用 LuCI Argon header 缓存版本补丁失败" >&2
+            return 1
+        fi
+        echo "已应用 LuCI Argon header 缓存版本后缀。"
     fi
-    echo "已应用 LuCI 无线页 STA 在线时长补丁。"
 }
 
 

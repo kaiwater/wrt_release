@@ -338,6 +338,21 @@ apply_local_patches() {
 		git -C "$SRC_DIR/feeds/luci" apply "$patch"
 	done
 
+	# patches/custom-feed/*.patch apply to the custom feed tree.
+	for patch in "$PKG_DIR"/patches/custom-feed/*.patch; do
+		[ -e "$patch" ] || continue
+		[ -d "$SRC_DIR/custom_feed" ] || die "custom feed missing: $SRC_DIR/custom_feed"
+		log "applying custom-feed patch: $(basename "$patch")"
+		if patch --batch --fuzz=0 -p1 -R --dry-run -d "$SRC_DIR/custom_feed" <"$patch" >/dev/null 2>&1; then
+			log "custom-feed patch already applied: $(basename "$patch")"
+			continue
+		fi
+		patch --batch --fuzz=0 -p1 --dry-run -d "$SRC_DIR/custom_feed" <"$patch" >/dev/null ||
+			die "custom-feed patch does not apply: $patch"
+		patch --batch --fuzz=0 -p1 -d "$SRC_DIR/custom_feed" <"$patch" >/dev/null ||
+			die "failed to apply custom-feed patch: $patch"
+	done
+
 	for patch in "$PKG_DIR"/patches/source/*.patch; do
 		[ -e "$patch" ] || continue
 		log "applying source patch: $(basename "$patch")"

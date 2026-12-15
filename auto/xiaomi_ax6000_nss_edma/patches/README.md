@@ -1,6 +1,6 @@
 # 本地 patch
 
-三类，均由 `scripts/build.sh` 处理：
+四类，均由 `scripts/build.sh` 处理：
 
 ## `luci/*.patch`
 
@@ -17,6 +17,24 @@ git -C "$SRC_DIR/feeds/luci" apply       patches/luci/NNNN-name.patch
   - 无线页关联站点加“Uptime / 已运行时长”列（`bss.connected_time`）
   - 表头加 `Uptime`，Disconnect 表头计数 `< 6` → `< 7`
   - 与本地 LibWrt 构建 `wrt_core/patches/luci-mod-network-wireless-uptime.patch` 相同
+- `luci-base-header-uptime-version.patch`
+  - LuCI `header.ut` 的 `luci.js?v=` 追加 `-uptime1`，确保缓存版本随补丁变化
+  - 与本地 LibWrt 构建 `wrt_core/patches/luci-base-header-uptime-version.patch` 相同
+
+## `custom-feed/*.patch`
+
+打在 `$SRC_DIR/custom_feed`（每次构建由 `prepare_custom_feed` 重建）：
+
+```sh
+patch --batch --fuzz=0 -p1 --dry-run -d "$SRC_DIR/custom_feed" < patches/custom-feed/NNNN-name.patch
+patch --batch --fuzz=0 -p1 -d "$SRC_DIR/custom_feed" < patches/custom-feed/NNNN-name.patch
+```
+
+当前：
+
+- `luci-theme-argon-head-uptime-version.patch`
+  - custom_feed 的 `luci-theme-argon` 在 `head.ut` 的 `luci.js?v=` 追加 `-uptime1`
+  - 与 LibWrt 的 Argon `header.ut` 缓存版本补丁效果一致
 
 ## `source/*.patch`
 

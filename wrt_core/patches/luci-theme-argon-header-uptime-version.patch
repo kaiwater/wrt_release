@@ -1,0 +1,11 @@
+--- a/themes/luci-theme-argon/ucode/template/themes/argon/header.ut
++++ b/themes/luci-theme-argon/ucode/template/themes/argon/header.ut
+@@ -122,7 +122,7 @@
+ 	{% endif -%}
+ 	<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}?v={{ version.luciversion }}"></script>
+ 	<script src="{{ resource }}/cbi.js?v={{ version.luciversion }}"></script>
+-	<script src="{{ resource }}/luci.js?v={{ version.luciversion }}"></script>
++	<script src="{{ resource }}/luci.js?v={{ version.luciversion }}-uptime1"></script>
+ </head>
+ 
+ <body
