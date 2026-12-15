@@ -772,6 +772,29 @@ fix_config_generate_board_json() {
 }
 
 
+fix_luci_wireless_uptime() {
+    # iwinfo 的 assoclist 已返回 connected_time，但当前 LuCI 无线页不显示；
+    # 补上 STA 的“已运行时长”列，并同步调整 Disconnect 列的表头计数。
+    local feed="$BUILD_DIR/feeds/luci"
+    local file="$feed/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js"
+    local patch_file="$BASE_PATH/patches/luci-mod-network-wireless-uptime.patch"
+
+    [ -f "$file" ] || return 0
+    if grep -q "bss.connected_time" "$file"; then
+        return 0
+    fi
+    if [ ! -f "$patch_file" ]; then
+        echo "错误：未找到 LuCI 无线在线时长补丁：$patch_file" >&2
+        return 1
+    fi
+    if ! patch --batch --fuzz=0 -p1 -d "$feed" < "$patch_file" >/dev/null; then
+        echo "错误：应用 LuCI 无线在线时长补丁失败" >&2
+        return 1
+    fi
+    echo "已应用 LuCI 无线页 STA 在线时长补丁。"
+}
+
+
 add_backup_info_to_sysupgrade() {
     local conf_path="$BUILD_DIR/package/base-files/files/etc/sysupgrade.conf"
 
