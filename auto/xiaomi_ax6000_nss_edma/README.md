@@ -235,24 +235,29 @@ sync
 
 ### 7.4 iCloud 归档约定
 
-`~/Library/Mobile Documents/com~apple~CloudDocs/ax6000/firmware/` 只保留：
+iCloud 按 build 分目录，历史版本原地保留，不删除旧目录：
 
-- 一个用于升级/回退的固件：
-  `openwrt-qualcommax-ipq50xx-xiaomi_ax6000-squashfs-sysupgrade.bin`
-- 升级前系统备份：`YYYYMMDD-HHMMSS-<hostname>.tar.gz`
-- `SHA256SUMS`
+```text
+ax6000/firmware/<build-id>/
+  openwrt-qualcommax-ipq50xx-xiaomi_ax6000-squashfs-sysupgrade.bin
+  YYYYMMDD-HHMMSS-<hostname>.tar.gz     # 该版本升级前系统备份
+  SHA256SUMS
+```
 
-factory `.ubi` / initramfs 镜像留在本地构建输出和 GitHub release，不进
-iCloud firmware 目录。刷机前先跑：
+每个 build 目录里只放一个用于升级/回退的 sysupgrade `.bin`；factory `.ubi` /
+initramfs 镜像留在本地构建输出和 GitHub release，不进 iCloud。每次新 build
+新增一个 `<build-id>` 目录即可。刷机前先跑：
 
 ```bash
 DEV=root@<device> \
 ICLOUD_DIR="$HOME/Library/Mobile Documents/com~apple~CloudDocs/ax6000/firmware" \
-./scripts/archive-icloud.sh <openwrt-...-squashfs-sysupgrade.bin>
+./scripts/archive-icloud.sh <build-dir>/openwrt-...-squashfs-sysupgrade.bin
 ```
 
-脚本会在设备上执行 `sysupgrade -b` 抓升级前配置、按上面的命名保存到 iCloud，
-删除 firmware 目录里旧的 `.bin/.ubi/.itb`，并重写 `SHA256SUMS`。
+`<build-id>` 默认取镜像父目录名（`ax6000-nss-<日期>-<时间>-<sha>`），也可以
+`BUILD_ID=...` 指定。脚本会在设备上执行 `sysupgrade -b` 抓升级前配置、按上面的
+命名保存到该 build 目录，只清理**当前 build 目录**里的其他 `.bin/.ubi/.itb`，
+并重写 `SHA256SUMS`；历史 build 目录不动。
 
 刷机前至少确认：
 

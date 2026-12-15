@@ -77,7 +77,7 @@ firmware/                扁平输出，供 Actions 使用
 AX6600 / CS-02     iCloud/ax6600
 AP8220             iCloud/ap8220
 AX3600             iCloud/ax3600
-AX6000 / NSS-EDMA  iCloud/ax6000/firmware
+AX6000 / NSS-EDMA  iCloud/ax6000/firmware/<build-id>
 BE12 Pro           iCloud/be12pro
 RAX3000M / WR30U   iCloud/rax3000m
 ```
@@ -93,18 +93,28 @@ shasum -a 256 "<iCloud 目录>/${ts}-${host}.tar.gz"
 # 与设备上 sha256sum /tmp/${ts}-${host}.tar.gz 比对
 ```
 
-AX6000 的 `iCloud/ax6000/firmware/` 只保留一个用于升级/回退的
-`*-squashfs-sysupgrade.bin`，以及升级前系统备份
-`YYYYMMDD-HHMMSS-<hostname>.tar.gz`；factory/initramfs 镜像留在本地构建输出
-和 GitHub release，不放进 iCloud firmware 目录。可直接用：
+AX6000 的 `iCloud/ax6000/firmware/` 按 build 分目录、历史版本原地保留：
+
+```text
+iCloud/ax6000/firmware/<build-id>/
+  openwrt-...-squashfs-sysupgrade.bin
+  YYYYMMDD-HHMMSS-<hostname>.tar.gz
+  SHA256SUMS
+```
+
+每个 build 目录只放一个用于升级/回退的 `*-squashfs-sysupgrade.bin` 和该版本
+升级前系统备份；factory/initramfs 镜像留在本地构建输出和 GitHub release，
+不放进 iCloud firmware。旧 `<build-id>` 目录不删除，每次新 build 新增一个目录。
+可直接用：
 
 ```bash
 DEV=root@<设备> \
 ICLOUD_DIR="$HOME/Library/Mobile Documents/com~apple~CloudDocs/ax6000/firmware" \
-auto/xiaomi_ax6000_nss_edma/scripts/archive-icloud.sh <openwrt-...-squashfs-sysupgrade.bin>
+auto/xiaomi_ax6000_nss_edma/scripts/archive-icloud.sh <build-dir>/openwrt-...-squashfs-sysupgrade.bin
 ```
 
-必须在刷机前执行，保证备份是升级前的系统。
+`<build-id>` 默认取镜像父目录名（`ax6000-nss-<日期>-<时间>-<sha>`），也可以用
+`BUILD_ID=...` 指定。必须在刷机前执行，保证备份是升级前的系统。
 
 ### AX6600 额外门禁
 
