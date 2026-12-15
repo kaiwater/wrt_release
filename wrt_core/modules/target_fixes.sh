@@ -780,9 +780,11 @@ fix_luci_wireless_uptime() {
     local file="$feed/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js"
     local header="$feed/modules/luci-base/ucode/template/header.ut"
     local argon_header="$feed/themes/luci-theme-argon/ucode/template/themes/argon/header.ut"
+    local argon_head="$feed/themes/luci-theme-argon/ucode/template/themes/argon/head.ut"
     local patch_file="$BASE_PATH/patches/luci-mod-network-wireless-uptime.patch"
     local header_patch="$BASE_PATH/patches/luci-base-header-uptime-version.patch"
     local argon_patch="$BASE_PATH/patches/luci-theme-argon-header-uptime-version.patch"
+    local argon_head_patch="$BASE_PATH/patches/luci-theme-argon-head-uptime-version.patch"
 
     if [ -f "$file" ] && ! grep -q "bss.connected_time" "$file"; then
         if [ ! -f "$patch_file" ]; then
@@ -808,7 +810,19 @@ fix_luci_wireless_uptime() {
         echo "已应用 LuCI header 缓存版本后缀。"
     fi
 
-    if [ -f "$argon_header" ] && ! grep -q "version.luciversion }}-uptime1" "$argon_header"; then
+    if [ -f "$argon_head" ] && grep -q "luci.js?v={{ version.luciversion }}" "$argon_head" && ! grep -q "version.luciversion }}-uptime1" "$argon_head"; then
+        if [ ! -f "$argon_head_patch" ]; then
+            echo "错误：未找到 LuCI Argon head 缓存版本补丁：$argon_head_patch" >&2
+            return 1
+        fi
+        if ! patch --batch --fuzz=0 -p1 -d "$feed" < "$argon_head_patch" >/dev/null; then
+            echo "错误：应用 LuCI Argon head 缓存版本补丁失败" >&2
+            return 1
+        fi
+        echo "已应用 LuCI Argon head 缓存版本后缀。"
+    fi
+
+    if [ -f "$argon_header" ] && grep -q "luci.js?v={{ version.luciversion }}" "$argon_header" && ! grep -q "version.luciversion }}-uptime1" "$argon_header"; then
         if [ ! -f "$argon_patch" ]; then
             echo "错误：未找到 LuCI Argon header 缓存版本补丁：$argon_patch" >&2
             return 1
