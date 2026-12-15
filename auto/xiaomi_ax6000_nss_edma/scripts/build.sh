@@ -323,6 +323,21 @@ assemble_config() {
 # --- 5. local patches and rootfs overlay ----------------------------------
 apply_local_patches() {
 	local patch
+
+	# patches/luci/*.patch apply to the LuCI feed worktree.
+	for patch in "$PKG_DIR"/patches/luci/*.patch; do
+		[ -e "$patch" ] || continue
+		[ -d "$SRC_DIR/feeds/luci" ] || die "LuCI feed missing: $SRC_DIR/feeds/luci"
+		if git -C "$SRC_DIR/feeds/luci" apply --reverse --check "$patch" >/dev/null 2>&1; then
+			log "luci patch already applied: $(basename "$patch")"
+			continue
+		fi
+		log "applying luci patch: $(basename "$patch")"
+		git -C "$SRC_DIR/feeds/luci" apply --check "$patch" ||
+			die "luci patch does not apply: $patch"
+		git -C "$SRC_DIR/feeds/luci" apply "$patch"
+	done
+
 	for patch in "$PKG_DIR"/patches/source/*.patch; do
 		[ -e "$patch" ] || continue
 		log "applying source patch: $(basename "$patch")"

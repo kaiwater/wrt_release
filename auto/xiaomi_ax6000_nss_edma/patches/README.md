@@ -1,6 +1,22 @@
 # 本地 patch
 
-两类，均由 `scripts/build.sh` 处理：
+三类，均由 `scripts/build.sh` 处理：
+
+## `luci/*.patch`
+
+打在 LuCI feed（`$SRC_DIR/feeds/luci`），`feeds update/install` 之后执行：
+
+```sh
+git -C "$SRC_DIR/feeds/luci" apply --check patches/luci/NNNN-name.patch
+git -C "$SRC_DIR/feeds/luci" apply       patches/luci/NNNN-name.patch
+```
+
+重复构建时若反向 `--check` 通过，视为已应用并跳过。当前：
+
+- `luci-mod-network-wireless-uptime.patch`
+  - 无线页关联站点加“Uptime / 已运行时长”列（`bss.connected_time`）
+  - 表头加 `Uptime`，Disconnect 表头计数 `< 6` → `< 7`
+  - 与本地 LibWrt 构建 `wrt_core/patches/luci-mod-network-wireless-uptime.patch` 相同
 
 ## `source/*.patch`
 
