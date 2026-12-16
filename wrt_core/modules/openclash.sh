@@ -2,29 +2,47 @@
 # OpenClash 相关：注入 meta core、lite geo 数据（geoip.metadb + 全量 geosite.dat）
 # 和 gfwlist。
 
-GEOIP_LITE_URL="https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip-lite.metadb"
-GEOSITE_URL="https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
-# MetaCubeX/meta-rules-dat latest @ 2026-12-16T10:24:53Z
-GEOIP_LITE_SHA="07421302b6603fc24dd14323438043c499762a6210d7a569b6d08aa36c4dc0e3"
-GEOSITE_SHA="3f8b92242820a1a3a21c5f6f6b826bbf5164c492120d7eb4555a3e5f06f67401"
+# MetaCubeX 的 latest release 会原地更新，静态哈希会过期；
+# 每次构建读取官方 release 元数据的 asset digest 校验下载内容。
+META_RULES_RELEASE_API="https://api.github.com/repos/MetaCubeX/meta-rules-dat/releases/latest"
+META_RULES_RELEASE_BASE="https://github.com/MetaCubeX/meta-rules-dat/releases/download"
 
-fetch_verified() { # url out sha
-    local url="$1"
+fetch_meta_rules_asset() { # asset_name out
+    local asset="$1"
     local out="$2"
-    local sha="$3"
+    local meta expected got attempt
 
-    if [ -s "$out" ] && [ "$(sha256sum "$out" | awk '{print $1}')" = "$sha" ]; then
-        return 0
-    fi
+    for attempt in 1 2 3; do
+        meta=$(curl_retry -fsSL "$META_RULES_RELEASE_API" 2>/dev/null) || continue
+        expected=$(printf '%s' "$meta" | python3 -c '
+import json, sys
+name = sys.argv[1]
+release = json.load(sys.stdin)
+for item in release.get("assets", []):
+    if item.get("name") == name:
+        print(item.get("digest", ""))
+        break
+' "$asset" 2>/dev/null) || continue
+        expected=${expected#sha256:}
+        [ "${#expected}" -eq 64 ] || continue
 
-    rm -f "$out"
-    if ! wget_retry -O "$out" "$url"; then
-        return 1
-    fi
-    if [ "$(sha256sum "$out" | awk '{print $1}')" != "$sha" ]; then
+        if [ -s "$out" ] && [ "$(sha256sum "$out" | awk '{print $1}')" = "$expected" ]; then
+            return 0
+        fi
+
         rm -f "$out"
-        return 1
-    fi
+        if ! wget_retry -O "$out" "$META_RULES_RELEASE_BASE/latest/$asset"; then
+            rm -f "$out"
+            continue
+        fi
+        got=$(sha256sum "$out" | awk '{print $1}')
+        if [ "$got" = "$expected" ]; then
+            return 0
+        fi
+        echo "提示：$asset 哈希与最新 release 元数据不一致，可能上游正在滚动，重试..." >&2
+        rm -f "$out"
+    done
+    return 1
 }
 
 update_openclash_core() {
@@ -76,11 +94,11 @@ update_openclash_core() {
           "$rules_dir"/GeoIP.dat "$rules_dir"/GeoSite.dat \
           "$rules_dir"/geosite-lite.dat "$rules_dir"/geoip.dat
 
-    if ! fetch_verified "$GEOIP_LITE_URL" "$BUILD_DIR/dl/openclash-geoip-lite.metadb" "$GEOIP_LITE_SHA"; then
+    if ! fetch_meta_rules_asset geoip-lite.metadb "$BUILD_DIR/dl/openclash-geoip-lite.metadb"; then
         echo "错误：OpenClash geoip-lite.metadb 下载或校验失败" >&2
         exit 1
     fi
-    if ! fetch_verified "$GEOSITE_URL" "$BUILD_DIR/dl/openclash-geosite.dat" "$GEOSITE_SHA"; then
+    if ! fetch_meta_rules_asset geosite.dat "$BUILD_DIR/dl/openclash-geosite.dat"; then
         echo "错误：OpenClash geosite.dat 下载或校验失败" >&2
         exit 1
     fi
