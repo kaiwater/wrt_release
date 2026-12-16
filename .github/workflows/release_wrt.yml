@@ -316,6 +316,8 @@ jobs:
             echo
             echo "### 默认配置"
             echo "- 默认 LAN 地址"
+            echo "- 默认 WiFi 密码: \`${WIFI_PASSWORD}\`（首次启动/复位时写入，升级保留已有配置；首次使用建议修改）"
+            echo "- Dropbear 默认监听 22 端口；如使用拨号上网或不需要 SSH，请关闭服务或在防火墙限制来源"
             echo "- Kernel: ${KVER}"
             echo "- KMOD 归档: ${KMOD_ARCHIVE}"
             echo
