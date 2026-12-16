@@ -45,7 +45,7 @@ update_openclash_core() {
     core_dir="$oc_pkg/root/etc/openclash/core"
     cache="$BUILD_DIR/dl/openclash-core-meta-arm64.tar.gz"
 
-    mkdir -p "$core_dir"
+    mkdir -p "$core_dir" "$BUILD_DIR/dl"
 
     if [ ! -s "$cache" ]; then
         if ! wget_retry -O "$cache" "$core_url"; then
