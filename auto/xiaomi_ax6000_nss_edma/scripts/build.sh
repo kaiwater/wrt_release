@@ -361,6 +361,17 @@ apply_local_patches() {
 
 	for patch in "$PKG_DIR"/patches/source/*.patch; do
 		[ -e "$patch" ] || continue
+		# 0003 is only needed for the old 5b38de02 pin (Dropbear 2026.94).
+		# Upstream HEAD (e9d530f5 and later) already carries 2026.95-r1.
+		case "$(basename "$patch")" in
+		0003-dropbear-2026.95*)
+			if grep -q '^PKG_VERSION:=2026\.95' \
+				"$SRC_DIR/package/network/services/dropbear/Makefile" 2>/dev/null; then
+				log "skipping $(basename "$patch"): upstream already has Dropbear 2026.95"
+				continue
+			fi
+			;;
+		esac
 		log "applying source patch: $(basename "$patch")"
 		git -C "$SRC_DIR" apply --check "$patch" ||
 			die "patch does not apply: $patch"
