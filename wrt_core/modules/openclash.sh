@@ -4,8 +4,9 @@
 
 GEOIP_LITE_URL="https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip-lite.metadb"
 GEOSITE_URL="https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
-GEOIP_LITE_SHA="4d0b6ee09fd6ba41972dbd3cfb666ef0d5db511047a98d085b707cab7dee077d"
-GEOSITE_SHA="95ff63fe192d2254a53bf7791af55cce7bece1008c4a3b236bbea4c4fed11275"
+# MetaCubeX/meta-rules-dat latest @ 2026-12-16T10:24:53Z
+GEOIP_LITE_SHA="07421302b6603fc24dd14323438043c499762a6210d7a569b6d08aa36c4dc0e3"
+GEOSITE_SHA="3f8b92242820a1a3a21c5f6f6b826bbf5164c492120d7eb4555a3e5f06f67401"
 
 fetch_verified() { # url out sha
     local url="$1"
