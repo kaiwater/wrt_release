@@ -19,6 +19,8 @@
 
 - [Xiaomi AX6000 NSS-EDMA 轻合并](../auto/xiaomi_ax6000_nss_edma/README.md) —
   上游 `kuncy7/openwrt-nss-edma` 的构建支持，不保存源码树
+- [BE12 Pro 适配 OpenWrt mainline 的经验](be12-openwrt-mainline-adaptation.md) —
+  切源 profile、debug `make defconfig`、mainline 兼容排查与回填清单
 - [OpenClash 与 IoT LAN 隔离](openclash-iot-isolation.md) — 黑名单方式让 IoT 网段绕过
   OpenClash 代理与 DNS hijack，含新设备接入 checklist
 - [ksmbd 快速设置](ksmbd-quickstart.md) — 内核模式 SMB 的 LuCI 路径、账号、共享与排错
