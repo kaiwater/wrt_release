@@ -757,7 +757,10 @@ fix_config_generate_board_json() {
 
     [ -f "$target" ] || return 0
     # 同一 build 目录连续构建多个 profile 时，补丁已应用则跳过。
-    if grep -q '\[ -s /etc/board.json \]' "$target"; then
+    # OpenWrt mainline 的 82_config_generate 已改用非空的 board-base.json
+    # 判断，且 board_detect 直接处理写入，不需要再打旧布局补丁。
+    if grep -q '\[ -s /etc/board.json \]' "$target" || \
+       grep -q '\[ -s /etc/board-base.json \]' "$target"; then
         return 0
     fi
     if [ ! -f "$patch_file" ]; then

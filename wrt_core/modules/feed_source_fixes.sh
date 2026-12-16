@@ -256,11 +256,15 @@ fix_golang_versioned_build_deps() {
 
     [ -f "$go_pkg" ] || return 0
     grep -q '^PKG_NAME:=golang$' "$go_pkg" || return 0
+    # 新版 packages feed 把 golang 与 golang1.27 并列放在 lang/golang/ 下；
+    # 旧布局则在 lang/golang1.27。两种布局都有源码包时直接跳过。
+    [ -d "./feeds/packages/lang/golang/golang1.27" ] && return 0
     [ -d "./feeds/packages/lang/golang1.27" ] && return 0
 
     while IFS= read -r mk; do
+        [ -n "$mk" ] || continue
         sed -i 's|golang1\.27/host|golang/host|g' "$mk"
-    done < <(grep -rl 'golang1\.27/host' ./feeds/packages --include=Makefile 2>/dev/null)
+    done < <(grep -rl 'golang1\.27/host' ./feeds/packages --include=Makefile 2>/dev/null || true)
 }
 
 
