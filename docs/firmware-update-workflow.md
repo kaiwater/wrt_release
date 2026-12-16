@@ -67,6 +67,9 @@ firmware/                扁平输出，供 Actions 使用
 
 配置文件冲突、包路径冲突等修复见 `changelogs/`。
 
+构建加速、缓存复用、断点续编和并行度注意事项见
+[构建加速与缓存复用](build-acceleration.md)。
+
 ---
 
 ## 3. iCloud 备份（刷机前必须）

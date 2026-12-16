@@ -13,6 +13,8 @@
 - [Git 历史脱敏](git-history-rewrite.md) — 已 push 的敏感信息需要重写历史时的流程与代价
 - [固件升级与发布流程](firmware-update-workflow.md) — 上游检查、Lima 构建、iCloud 备份、
   pre-upgrade 门禁、刷机验收、归档、release 与 release-baseline
+- [构建加速与缓存复用](build-acceleration.md) — dl/镜像预热、ccache、build_dir 保留、
+  debug/config_preview、断点续编、并行度与代理注意事项
 
 
 ## 设备与功能
