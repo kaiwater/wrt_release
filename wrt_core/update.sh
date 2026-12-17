@@ -119,6 +119,7 @@ stage_pre_install_source_fixes() {
     fix_compile_coremark
     update_dnsmasq_conf
     fix_config_generate_board_json
+    fix_mt76_beacon_protection
     fix_luci_wireless_uptime
     add_backup_info_to_sysupgrade
     update_mosdns_deconfig

@@ -775,6 +775,30 @@ fix_config_generate_board_json() {
 }
 
 
+fix_mt76_beacon_protection() {
+    # mt7996 已实现 BIGTK/MMIE 写入和 beacon 重下发，但没有向 cfg80211
+    # 宣告 NL80211_EXT_FEATURE_BEACON_PROTECTION；hostapd 会静默关闭
+    # beacon_prot，导致 BIGTK 永远不会协商。仅对 OpenWrt mainline 的
+    # mt76 包安装补丁，其他带自有 mt76 patch 的树不重复处理。
+    local pkg_dir="$BUILD_DIR/package/kernel/mt76"
+    local patch_file="$BASE_PATH/patches/mt76-mt7996-advertise-beacon-protection.patch"
+    local dst="$pkg_dir/patches/9995-wifi-mt76-mt7996-advertise-beacon-protection.patch"
+
+    [ -f "$pkg_dir/Makefile" ] || return 0
+    grep -q 'PKG_SOURCE_URL:=https://github.com/openwrt/mt76' "$pkg_dir/Makefile" || return 0
+    if [ -f "$dst" ] && cmp -s "$patch_file" "$dst"; then
+        return 0
+    fi
+    if [ ! -f "$patch_file" ]; then
+        echo "错误：未找到 mt76 beacon protection 补丁：$patch_file" >&2
+        return 1
+    fi
+    mkdir -p "$(dirname "$dst")"
+    install -m644 "$patch_file" "$dst"
+    echo "已安装 mt76 mt7996 beacon protection 补丁。"
+}
+
+
 fix_luci_wireless_uptime() {
     # iwinfo 的 assoclist 已返回 connected_time，但当前 LuCI 无线页不显示；
     # 补上 STA 的“已运行时长”列，并同步调整 Disconnect 列的表头计数。
