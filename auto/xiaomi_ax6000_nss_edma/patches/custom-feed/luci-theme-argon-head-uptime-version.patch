@@ -1,10 +1,10 @@
 --- a/luci-theme-argon/ucode/template/themes/argon/head.ut
 +++ b/luci-theme-argon/ucode/template/themes/argon/head.ut
-@@ -129,6 +129,6 @@
- 	<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}?v={{ version.luciversion }}"></script>
- 	<script src="{{ resource }}/cbi.js?v={{ version.luciversion }}"></script>
- 	{# LuCI derives the cache version for all dynamically required modules from this URL. -#}
--	<script src="{{ resource }}/luci.js?v={{ version.luciversion }}-argon-{{ readfile('/www' + media + '/js-version', 16) }}"></script>
-+	<script src="{{ resource }}/luci.js?v={{ version.luciversion }}-argon-{{ readfile('/www' + media + '/js-version', 16) }}-uptime1"></script>
+@@ -138,6 +138,6 @@
+ 	<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}?v={{ resource_version }}"></script>
+ 	<script src="{{ resource }}/cbi.js?v={{ resource_version }}"></script>
+ 	{# LuCI takes the version for dynamically required modules from the first luci.js URL. -#}
+-	<script src="{{ resource }}/luci.js?v={{ resource_version }}-argon-{{ readfile('/www' + media + '/js-version', 16) }}"></script>
++	<script src="{{ resource }}/luci.js?v={{ resource_version }}-argon-{{ readfile('/www' + media + '/js-version', 16) }}-uptime1"></script>
  	{% endif %}
  </head>

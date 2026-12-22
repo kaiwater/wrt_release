@@ -172,6 +172,20 @@ sync_sparse_packages() {
 	[ "$missing" = 0 ] || die "$label did not provide every requested package"
 }
 
+clean_feed_worktrees() {
+	# Local package patches modify tracked files inside feeds/luci (and
+	# potentially other feeds).  Those worktrees survive a reset of the
+	# main source tree, so discard the previous build's patches before
+	# updating feeds; apply_local_patches() re-applies them afterwards.
+	local feed
+	for feed in "$SRC_DIR"/feeds/*; do
+		[ -e "$feed/.git" ] || continue
+		log "resetting feed worktree: $(basename "$feed")"
+		git -C "$feed" reset --hard HEAD >/dev/null
+		git -C "$feed" clean -fd >/dev/null
+	done
+}
+
 fix_custom_feed_conflicts() {
 	# open-app-filter and luci-app-oaf both install
 	# usr/share/rpcd/acl.d/luci-app-oaf.json.  Rename appfilter's copy, as
@@ -234,6 +248,7 @@ prepare_custom_feed() {
 	rm -rf "$SRC_DIR/package/feeds/custom_feed"
 
 	if [ "$FEEDS_UPDATE" = 1 ]; then
+		clean_feed_worktrees
 		log "feeds update / install (this can take a while)"
 		(cd "$SRC_DIR" && retry 2 ./scripts/feeds update -a) ||
 			die "feeds update failed"
