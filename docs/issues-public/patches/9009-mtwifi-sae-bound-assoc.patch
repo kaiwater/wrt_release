@@ -1,0 +1,143 @@
+Subject: [PATCH] mt_wifi: check the bound SAE transaction without copying its PMK
+
+Scope: new native SAE associations only. Fail closed during a live
+same-MAC transition. Retain the existing PMKSA path and timer ownership.
+This does not purge sibling state. Check legitimate reauthentication.
+
+diff --git a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+index c6321cd..2a17b5f 100644
+--- a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+@@ -546,27 +546,12 @@ static USHORT ap_validate_sae_assoc(
+ 		return MLME_SUCCESS;
+ 	}
+ 
+-	if (!pSecConfig->sae_authenticated)
++	if (!pSecConfig->sae_authenticated ||
++	    !sae_assoc_matches(&pAd->SaeCfg, pEntry->wdev->bssid,
++			       pEntry->Addr, pSecConfig->PMK,
++			       pSecConfig->sae_auth_gen))
+ 		return MLME_INVALID_PMKID;
+ 
+-	{
+-		UCHAR pmk[LEN_PMK] = {0};
+-		UINT32 auth_gen = 0;
+-
+-		if (!sae_get_pmk_for_assoc(&pAd->SaeCfg, pEntry->wdev->bssid,
+-					   pEntry->Addr, pmk, &auth_gen))
+-			return MLME_INVALID_PMKID;
+-
+-		/* The association must consume the same SAE exchange that
+-		 * completed authentication, not a newer instance for this MAC.
+-		 */
+-		if (!auth_gen || auth_gen != pSecConfig->sae_auth_gen)
+-			return MLME_INVALID_PMKID;
+-
+-		if (crypto_memneq(pmk, pSecConfig->PMK, LEN_PMK))
+-			return MLME_INVALID_PMKID;
+-	}
+-
+ 	return MLME_SUCCESS;
+ }
+ #endif /* DOT11_SAE_SUPPORT */
+diff --git a/mt_wifi/embedded/include/security/sae.h b/mt_wifi/embedded/include/security/sae.h
+index 4d6be20..559a0ea 100644
+--- a/mt_wifi/embedded/include/security/sae.h
++++ b/mt_wifi/embedded/include/security/sae.h
+@@ -163,12 +163,12 @@ UCHAR sae_get_pmk_cache(
+ 	OUT UCHAR *pmkid,
+ 	OUT UCHAR *pmk);
+ 
+-BOOLEAN sae_get_pmk_for_assoc(
+-	IN SAE_CFG * pSaeCfg,
++BOOLEAN sae_assoc_matches(
++	IN SAE_CFG *pSaeCfg,
+ 	IN UCHAR *own_mac,
+ 	IN UCHAR *peer_mac,
+-	OUT UCHAR *pmk,
+-	OUT UINT32 *auth_gen);
++	IN const UCHAR *pmk,
++	IN UINT32 expected_gen);
+ 
+ 
+ VOID sae_parse_commit_token_req(
+diff --git a/mt_wifi/embedded/security/sae.c b/mt_wifi/embedded/security/sae.c
+index bb0c6a2..a99542e 100644
+--- a/mt_wifi/embedded/security/sae.c
++++ b/mt_wifi/embedded/security/sae.c
+@@ -1,6 +1,7 @@
+ #if defined(DOT11_SAE_SUPPORT) || defined(SUPP_SAE_SUPPORT)
+ #include "rt_config.h"
+ #include "security/ecc.h"
++#include <crypto/utils.h>
+ 
+ #define SAE_ACCEPTED_TIMEOUT	(300 * OS_HZ)
+ 
+@@ -1948,12 +1949,12 @@ UCHAR sae_get_pmk_cache(
+ 	return found;
+ }
+ 
+-BOOLEAN sae_get_pmk_for_assoc(
++BOOLEAN sae_assoc_matches(
+ 	IN SAE_CFG *pSaeCfg,
+ 	IN UCHAR *own_mac,
+ 	IN UCHAR *peer_mac,
+-	OUT UCHAR *pmk,
+-	OUT UINT32 *auth_gen)
++	IN const UCHAR *pmk,
++	IN UINT32 expected_gen)
+ {
+ 	UINT32 i;
+ 	UINT16 wtbl_max_num;
+@@ -1961,13 +1962,12 @@ BOOLEAN sae_get_pmk_for_assoc(
+ 	SAE_INSTANCE *pSaeIns;
+ 	BOOLEAN found = FALSE;
+ 
+-	if (!pSaeCfg || !own_mac || !peer_mac)
++	if (!pSaeCfg || !own_mac || !peer_mac || !pmk || !expected_gen)
+ 		return FALSE;
+ 
+ 	wtbl_max_num = WTBL_MAX_NUM(pSaeCfg->pAd);
+-	NdisGetSystemUpTime(&now);
+-
+ 	NdisAcquireSpinLock(&pSaeCfg->sae_cfg_lock);
++	NdisGetSystemUpTime(&now);
+ 	for (i = 0; i < wtbl_max_num; i++) {
+ 		pSaeIns = &pSaeCfg->sae_ins[i];
+ 		if (pSaeIns->valid == FALSE || pSaeIns->destroying)
+@@ -1976,27 +1976,23 @@ BOOLEAN sae_get_pmk_for_assoc(
+ 		    !RTMPEqualMemory(pSaeIns->peer_mac, peer_mac, MAC_ADDR_LEN))
+ 			continue;
+ 
+-		if (pSaeIns->state == SAE_ACCEPTED && pSaeIns->same_mac_ins &&
+-		    pSaeIns->same_mac_ins->valid &&
++		/* A live sibling means the identity is in transition. Never
++		 * substitute another generation for the bound transaction. */
++		if (pSaeIns->same_mac_ins && pSaeIns->same_mac_ins->valid &&
+ 		    !pSaeIns->same_mac_ins->destroying)
+-			pSaeIns = pSaeIns->same_mac_ins;
+-
++			break;
++		if (pSaeIns->auth_gen != expected_gen)
++			continue;
+ 		if (pSaeIns->state != SAE_ACCEPTED || pSaeIns->consumed ||
+ 		    pSaeIns->removable || !pSaeIns->pmkid_valid)
+ 			break;
+-		if (pSaeIns->accepted_at &&
+-		    ((now - pSaeIns->accepted_at) > SAE_ACCEPTED_TIMEOUT))
++		if ((now - pSaeIns->accepted_at) > SAE_ACCEPTED_TIMEOUT)
+ 			break;
+ 
+-		if (pmk)
+-			NdisMoveMemory(pmk, pSaeIns->pmk, LEN_PMK);
+-		if (auth_gen)
+-			*auth_gen = pSaeIns->auth_gen;
+-		found = TRUE;
++		found = !crypto_memneq(pmk, pSaeIns->pmk, LEN_PMK);
+ 		break;
+ 	}
+ 	NdisReleaseSpinLock(&pSaeCfg->sae_cfg_lock);
+-
+ 	return found;
+ }
+ 

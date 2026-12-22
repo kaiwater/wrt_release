@@ -20,3 +20,8 @@
 - [mt_wifi 7.6.7.3 v1.1：日志限速与 console 性能验收](2026-12-15-mtwifi-v1.1-log-ratelimit.md)
   - 附 [9004](patches/9004-mtwifi-pmf-notrobust-log-ratelimit.patch) /
     [9005](patches/9005-mtwifi-rate-limit-highfreq-mgmt-logs.patch) 补丁
+- [mt_wifi 7.6.7.3 v1.2-rc1 候选与受控 PoC 回归](2026-12-22-mtwifi-v1.2-rc1.md)
+  - 附 [9006](patches/9006-mtwifi-ap-single-akm.patch) /
+    [9007](patches/9007-mtwifi-ap-no-native-owe.patch) /
+    [9008](patches/9008-mtwifi-ap-preserve-foreign-bss.patch) /
+    [9009](patches/9009-mtwifi-sae-bound-assoc.patch) 补丁（预发布候选）

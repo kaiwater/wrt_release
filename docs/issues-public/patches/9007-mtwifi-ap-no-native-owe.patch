@@ -1,0 +1,32 @@
+Subject: [PATCH] mt_wifi: disable native AP OWE for the PSK/SAE deployment
+
+Temporary containment only. Do not install on an OWE AP. This does not
+change STA/APCLI, hostapd or the underlying arithmetic implementation.
+Keep the existing failed-association rollback path.
+
+diff --git a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+index 7794477..bb1b029 100644
+--- a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+@@ -716,10 +716,9 @@ static USHORT APBuildAssociation
+ 							ie_list);
+ #endif /* DOT11_SAE_SUPPORT */
+ #ifdef CONFIG_OWE_SUPPORT
++					/* Local PSK/SAE profile: never enter native AP OWE processing. */
+ 					if (StatusCode == MLME_SUCCESS && IS_AKM_OWE_Entry(pEntry))
+-						StatusCode = owe_pmkid_ecdh_process(pAd, pEntry,
+-							ie_list->RSN_IE, ie_list->RSNIE_Len,
+-							&ie_list->ecdh_ie, &ie_list->owe_rsp);
++						StatusCode = MLME_INVALID_AKMP;
+ #endif /* CONFIG_OWE_SUPPORT */
+ 				}
+ 
+@@ -2454,7 +2453,7 @@ SendAssocResponse:
+ 
+ #endif /* DOT11W_PMF_SUPPORT */
+ #ifdef CONFIG_OWE_SUPPORT
+-	if (IS_AKM_OWE_Entry(pEntry)) {
++	if (StatusCode == MLME_SUCCESS && IS_AKM_OWE_Entry(pEntry)) {
+ 		CHAR rsne_idx;
+ 		ULONG	TmpLen;
+ 		struct _SECURITY_CONFIG *pSecConfig = &pEntry->SecConfig;

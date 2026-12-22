@@ -1,0 +1,236 @@
+Subject: [PATCH] mt_wifi: require one AP association AKM and stage its selection
+
+Validate the suite counts against the IE length and reject duplicate
+security IEs. Preserve the existing FT and SHA256 selector aliases.
+Only publish the selected AKM and KDF after the BSS check succeeds.
+
+diff --git a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+index 89e7dbd..7794477 100644
+--- a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+@@ -1333,7 +1333,9 @@ BOOLEAN PeerAssocReqCmmSanity
+ #endif
+ 			}
+ 
+-			if (eid_ptr->Len + 2 > sizeof(ie_lists->RSN_IE))
++			/* One security IE, with a representable length including its header. */
++			if (ie_lists->RSNIE_Len || eid_ptr->Len > 253 ||
++			    eid_ptr->Len + 2 > sizeof(ie_lists->RSN_IE))
+ 				return FALSE;
+ 
+ 			/* Copy whole RSNIE context */
+diff --git a/mt_wifi/embedded/security/cmm_wpa.c b/mt_wifi/embedded/security/cmm_wpa.c
+index 203c45a..cb261d6 100644
+--- a/mt_wifi/embedded/security/cmm_wpa.c
++++ b/mt_wifi/embedded/security/cmm_wpa.c
+@@ -2680,7 +2680,12 @@ BOOLEAN WPACheckAKM(
+ {
+ 	PUCHAR pStaTmp;
+ 	USHORT Count, i;
+-	UINT32 self_akmmap;
++	UINT32 self_akmmap, selected = 0;
++	UINT8 derivation = pSecConfigEntry->key_deri_alg;
++	UINT prefix;
++#ifdef CONFIG_HOTSPOT_R3
++	BOOLEAN osen = FALSE;
++#endif
+ 
+ 	/* Store STA RSN_IE capability */
+ 	pStaTmp = (PUCHAR)&eid_ptr->Octet[0];
+@@ -2688,19 +2693,25 @@ BOOLEAN WPACheckAKM(
+ 	if (eid_ptr->Eid == IE_WPA2) {
+ 		/* skip Version(2),Multicast cipter(4) 2+4==6 */
+ 		/* point to number of unicast */
+-		pStaTmp += 6;
++		prefix = 6;
+ 	} else if (eid_ptr->Eid == IE_WPA) {
+ 		/* skip OUI(4),Vesrion(2),Multicast cipher(4) 4+2+4==10 */
+ 		/* point to number of unicast */
+-		pStaTmp += 10;
++		prefix = 10;
+ 	} else {
+ 		MTWF_DBG(NULL, DBG_CAT_SEC, DBG_SUBCAT_ALL, DBG_LVL_ERROR, "Unknown WPAIE, WPAIE=%d\n", eid_ptr->Eid);
+ 		return FALSE;
+ 	}
+ 
++	/* Leave room for both counts, one pairwise cipher and one AKM. */
++	if (eid_ptr->Len < prefix + 12)
++		return FALSE;
++	pStaTmp += prefix;
+ 	/* Store unicast cipher count */
+ 	NdisMoveMemory(&Count, pStaTmp, sizeof(USHORT));
+ 	Count = cpu2le16(Count);
++	if (!Count || Count > (eid_ptr->Len - prefix - 8) / 4)
++		return FALSE;
+ 	/* pointer to unicast cipher */
+ 	pStaTmp += sizeof(USHORT);
+ 	/* Skip all unicast cipher suite */
+@@ -2711,89 +2722,93 @@ BOOLEAN WPACheckAKM(
+ 	/*pointer to AKM cipher */
+ 	pStaTmp += sizeof(USHORT);
+ 
+-	/* Ellis todo: if akm count > 1, key_deri_alg will be overwriten, pmf akm workaround need to be fixed first */
++	/* An association selects one suite, even on a transition BSS.
++	 * Do not authorize a new selection with bits from an older one. */
++	if (Count != 1)
++		return FALSE;
++
+ 	for (i = 0; i < Count; i++) {
+ 		if (eid_ptr->Eid == IE_WPA) {
+ 			if (NdisEqualMemory(pStaTmp, &OUI_WPA_8021X_AKM, 4))
+-				SET_AKM_WPA1(pSecConfigEntry->AKMMap);
++				SET_AKM_WPA1(selected);
+ 			else if (NdisEqualMemory(pStaTmp, &OUI_WPA_PSK_AKM, 4))
+-				SET_AKM_WPA1PSK(pSecConfigEntry->AKMMap);
++				SET_AKM_WPA1PSK(selected);
+ 		} else if (eid_ptr->Eid == IE_WPA2) {
+ 			if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_8021X, 4)) {
+-				SET_AKM_WPA2(pSecConfigEntry->AKMMap);
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA1;
++				SET_AKM_WPA2(selected);
++				derivation = SEC_KEY_DERI_SHA1;
+ 			} else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_PSK, 4)) {
+-				SET_AKM_WPA2PSK(pSecConfigEntry->AKMMap);
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA1;
++				SET_AKM_WPA2PSK(selected);
++				derivation = SEC_KEY_DERI_SHA1;
+ 			}
+ 
+ #ifdef DOT11R_FT_SUPPORT
+ 			else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_FT_8021X, 4)) {
+-				SET_AKM_FT_WPA2(pSecConfigEntry->AKMMap);
+-				SET_AKM_WPA2(pSecConfigEntry->AKMMap);
++				SET_AKM_FT_WPA2(selected);
++				SET_AKM_WPA2(selected);
+ 			} else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_FT_PSK, 4)) {
+-				SET_AKM_FT_WPA2PSK(pSecConfigEntry->AKMMap);
+-				SET_AKM_WPA2PSK(pSecConfigEntry->AKMMap);
++				SET_AKM_FT_WPA2PSK(selected);
++				SET_AKM_WPA2PSK(selected);
+ 			}
+ 
+ #endif /* DOT11R_FT_SUPPORT */
+ 			else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_8021X_SHA256, 4)) {
+ #ifdef DOT11W_PMF_SUPPORT
+-				SET_AKM_WPA2(pSecConfigEntry->AKMMap);
++				SET_AKM_WPA2(selected);
+ #else
+-				SET_AKM_WPA2_SHA256(pSecConfigEntry->AKMMap);
++				SET_AKM_WPA2_SHA256(selected);
+ #endif /* DOT11W_PMF_SUPPORT */
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA256;
++				derivation = SEC_KEY_DERI_SHA256;
+ 			} else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_PSK_SHA256, 4)) {
+ #ifdef DOT11W_PMF_SUPPORT
+-				SET_AKM_WPA2PSK(pSecConfigEntry->AKMMap);
++				SET_AKM_WPA2PSK(selected);
+ #else
+-				SET_AKM_WPA2PSK_SHA256(pSecConfigEntry->AKMMap);
++				SET_AKM_WPA2PSK_SHA256(selected);
+ #endif /* DOT11W_PMF_SUPPORT */
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA256;
++				derivation = SEC_KEY_DERI_SHA256;
+ 			} else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_TDLS, 4))
+-				SET_AKM_TDLS(pSecConfigEntry->AKMMap);
++				SET_AKM_TDLS(selected);
+ 			else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_SAE_SHA256, 4)) {
+-				SET_AKM_SAE_SHA256(pSecConfigEntry->AKMMap);
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA256;
++				SET_AKM_SAE_SHA256(selected);
++				derivation = SEC_KEY_DERI_SHA256;
+ 			} else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_FT_SAE_SHA256, 4)) {
+-				SET_AKM_FT_SAE_SHA256(pSecConfigEntry->AKMMap);
+-				SET_AKM_SAE_SHA256(pSecConfigEntry->AKMMap);
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA256;
++				SET_AKM_FT_SAE_SHA256(selected);
++				SET_AKM_SAE_SHA256(selected);
++				derivation = SEC_KEY_DERI_SHA256;
+ 			} else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_SUITEB_SHA256, 4)) {
+-				SET_AKM_SUITEB_SHA256(pSecConfigEntry->AKMMap);
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA256;
++				SET_AKM_SUITEB_SHA256(selected);
++				derivation = SEC_KEY_DERI_SHA256;
+ 			} else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_SUITEB_SHA384, 4)) {
+-				SET_AKM_SUITEB_SHA384(pSecConfigEntry->AKMMap);
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA384;
++				SET_AKM_SUITEB_SHA384(selected);
++				derivation = SEC_KEY_DERI_SHA384;
+ 			} else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_FT_8021X_SHA384, 4)) {
+-				SET_AKM_FT_WPA2_SHA384(pSecConfigEntry->AKMMap);
+-				SET_AKM_SUITEB_SHA384(pSecConfigEntry->AKMMap);
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA384;
++				SET_AKM_FT_WPA2_SHA384(selected);
++				SET_AKM_SUITEB_SHA384(selected);
++				derivation = SEC_KEY_DERI_SHA384;
+ 			} else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_OWE, 4)) {
+-				SET_AKM_OWE(pSecConfigEntry->AKMMap);
++				SET_AKM_OWE(selected);
+ 				/* OWE cannot derive key_deri_alg by OWE akm.
+ 				 * it shall parse ECDH parameter to determine it.
+ 				 * set a temporary alg here.
+ 				 */
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA256;
++				derivation = SEC_KEY_DERI_SHA256;
+ 			}
+ #ifdef OCE_FILS_SUPPORT
+ 			else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_FILS_SHA256, 4)) {
+-				SET_AKM_FILS_SHA256(pSecConfigEntry->AKMMap);
+-				SET_AKM_WPA2(pSecConfigEntry->AKMMap);
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA256;
++				SET_AKM_FILS_SHA256(selected);
++				SET_AKM_WPA2(selected);
++				derivation = SEC_KEY_DERI_SHA256;
+ 			} else if (NdisEqualMemory(pStaTmp, &OUI_WPA2_AKM_FILS_SHA384, 4)) {
+-				SET_AKM_FILS_SHA384(pSecConfigEntry->AKMMap);
+-				SET_AKM_WPA2(pSecConfigEntry->AKMMap);
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA384;
++				SET_AKM_FILS_SHA384(selected);
++				SET_AKM_WPA2(selected);
++				derivation = SEC_KEY_DERI_SHA384;
+ 			}
+ #endif /* OCE_FILS_SUPPORT */
+ #ifdef DPP_SUPPORT
+ 			else if (NdisEqualMemory(pStaTmp, DPP_OUI, 4)) {
+-				SET_AKM_DPP(pSecConfigEntry->AKMMap);
++				SET_AKM_DPP(selected);
+ 				/* TODO, need to check for prime number and select kdf accordingly*/
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA256;
++				derivation = SEC_KEY_DERI_SHA256;
+ 				MTWF_DBG(NULL, DBG_CAT_SEC, DBG_SUBCAT_ALL, DBG_LVL_INFO,
+ 					"%s Setting dpp akm\n", __func__);
+ 			}
+@@ -2801,10 +2816,10 @@ BOOLEAN WPACheckAKM(
+ 
+ #ifdef CONFIG_HOTSPOT_R3
+ 			else if (NdisEqualMemory(pStaTmp, &OUI_OSEN_AKM, 4)) {
+-				pSecConfigEntry->bIsWPA2EntOSEN = TRUE;
+-				SET_AKM_OSEN(pSecConfigEntry->AKMMap);
+-				SET_AKM_WPA2(pSecConfigEntry->AKMMap);
+-				pSecConfigEntry->key_deri_alg = SEC_KEY_DERI_SHA1;
++				osen = TRUE;
++				SET_AKM_OSEN(selected);
++				SET_AKM_WPA2(selected);
++				derivation = SEC_KEY_DERI_SHA1;
+ 			}
+ #endif
+ 		}
+@@ -2817,11 +2832,15 @@ BOOLEAN WPACheckAKM(
+ 	if (pSecConfigSelf->ft_only)
+ 		CLEAR_NONFT_AKM(self_akmmap);
+ 
+-	if ((self_akmmap & pSecConfigEntry->AKMMap) > 0)
+-		return TRUE;
++	if (!(self_akmmap & selected))
++		return FALSE;
+ 
+-	CLEAR_SEC_AKM(pSecConfigEntry->AKMMap);
+-	return FALSE;
++	pSecConfigEntry->AKMMap = selected;
++	pSecConfigEntry->key_deri_alg = derivation;
++#ifdef CONFIG_HOTSPOT_R3
++	pSecConfigEntry->bIsWPA2EntOSEN = osen;
++#endif
++	return TRUE;
+ }
+ 
+ 

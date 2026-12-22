@@ -1,0 +1,68 @@
+Subject: [PATCH] mt_wifi: preserve station state on foreign BSS association
+
+Validate the target before parsing and after the second lookup. Drop
+mismatches without deleting the existing entry or sending a disconnect.
+The normal authentication and PMF SA Query policy is unchanged.
+
+diff --git a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+index bb1b029..c6321cd 100644
+--- a/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
++++ b/mt_wifi/embedded/fsm/ap_mgmt_assoc.c
+@@ -931,9 +931,14 @@ BOOLEAN PeerAssocReqCmmSanity
+ 	int x;
+ 
+ 
++	if (MsgLen < LENGTH_802_11)
++		return FALSE;
+ 	pEntry = MacTableLookup(pAd, &Fr->Hdr.Addr2[0]);
+ 
+-	if (pEntry == NULL)
++	/* Reject foreign association requests before parsing station IEs. */
++	if (!pEntry || !VALID_MBSS(pAd, pEntry->func_tb_idx) ||
++	    !RTMPEqualMemory(Fr->Hdr.Addr1,
++		pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.bssid, MAC_ADDR_LEN))
+ 		return FALSE;
+ 
+ 
+@@ -1774,12 +1779,11 @@ static VOID ap_cmm_peer_assoc_req_action(
+ 				 " Recv Assoc from STA - "MACSTR"\n",
+ 				  MAC2STR(ie_list->Addr2));
+ 
+-	if (!VALID_MBSS(pAd, pEntry->func_tb_idx)) {
+-		MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+-				 "pEntry bounding invalid wdev(apidx=%d)\n",
+-				  pEntry->func_tb_idx);
+-		goto LabelOK;
+-	}
++	/* The lookup after sanity parsing must still belong to the target BSS. */
++	if (!VALID_MBSS(pAd, pEntry->func_tb_idx) ||
++	    !RTMPEqualMemory(ie_list->Addr1,
++		pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.bssid, MAC_ADDR_LEN))
++		goto assoc_check;
+ #ifdef WARP_512_SUPPORT
+ #if defined(MWDS) || defined(CONFIG_MAP_SUPPORT)
+ 	if (pAd->Warp512Support &&
+@@ -1826,19 +1830,12 @@ static VOID ap_cmm_peer_assoc_req_action(
+ 		goto LabelOK;
+ 	}
+ 
+-	/* If pkt wdev bandix does not match to pEntry bandidex, remove entry. */
++	/* Association alone cannot authorize removal of a different session. */
+ 	WdevBandIdx = HcGetBandByWdev(&pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev);
+ 	ChBandIdx = HcGetBandByWdev(wdev);
+-	if ((WdevBandIdx != ChBandIdx) || !RTMPEqualMemory(ie_list->Addr1,
+-		pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.bssid, MAC_ADDR_LEN)) {
+-		MacTableDeleteEntry(pAd, pEntry->wcid, pEntry->Addr);
+-		MTWF_DBG(pAd, DBG_CAT_AP, DBG_SUBCAT_ALL, DBG_LVL_ERROR,
+-				"wcid%d exist in Band %d address-"MACSTR"  but Recv associte Band%d, CH%d address-"MACSTR"=> Del entry, please Send Auth first\n",
+-				pEntry->wcid, WdevBandIdx, MAC2STR(pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.bssid),
+-				ChBandIdx, Elem->Channel, MAC2STR(ie_list->Addr1));
+-		pEntry = NULL;
+-		goto LabelOK;
+-	}
++	if (WdevBandIdx != ChBandIdx || !RTMPEqualMemory(ie_list->Addr1,
++		pAd->ApCfg.MBSSID[pEntry->func_tb_idx].wdev.bssid, MAC_ADDR_LEN))
++		goto assoc_check;
+ 
+ 	/* Correct the pEntry member, when STA is ReAsso to AP  */
+ 	if (wdev->func_idx != pEntry->func_tb_idx) {

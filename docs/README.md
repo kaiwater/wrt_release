@@ -28,6 +28,8 @@
 - [ksmbd 快速设置](ksmbd-quickstart.md) — 内核模式 SMB 的 LuCI 路径、账号、共享与排错
 - [SMB 发现依赖](smb-discovery-deps.md)
 - [软件包清单](package-inventory.md)
+- [mt_wifi 7.6.7.3 v1.2-rc1 候选与受控 PoC 回归](issues-public/2026-12-22-mtwifi-v1.2-rc1.md)
+  — 9006–9009 预发布候选、两台设备升级与安全回归结果
 
 ## 其它
 
