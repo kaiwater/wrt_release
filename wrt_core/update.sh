@@ -121,6 +121,7 @@ stage_pre_install_source_fixes() {
     fix_config_generate_board_json
     fix_mt76_beacon_protection
     fix_luci_wireless_uptime
+    cleanup_patch_backups
     add_backup_info_to_sysupgrade
     update_mosdns_deconfig
     fix_quickstart

@@ -863,6 +863,23 @@ fix_luci_wireless_uptime() {
 }
 
 
+
+cleanup_patch_backups() {
+    # GNU patch 在部分偏移/fuzz 情况下会留下 .orig，旧构建也可能残留忽略的
+    # .orig/.rej；它们会被 LuCI/base-files 打包进镜像，造成无线页或 preinit
+    # 加载到备份脚本。打包前统一清理这些补丁备份文件。
+    local dir
+    for dir in \
+        "$BUILD_DIR/feeds/luci" \
+        "$BUILD_DIR/package/base-files" \
+        "$BUILD_DIR/package/emortal" \
+        "$BUILD_DIR/custom_feed"; do
+        [ -d "$dir" ] || continue
+        find "$dir" -type f \( -name '*.orig' -o -name '*.rej' \) -delete 2>/dev/null || true
+    done
+}
+
+
 add_backup_info_to_sysupgrade() {
     local conf_path="$BUILD_DIR/package/base-files/files/etc/sysupgrade.conf"
 
