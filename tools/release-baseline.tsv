@@ -56,3 +56,4 @@ kaiwater/wrt_release	26.12.16_03.23.58_aliyun_ap8220_1g_oc_libwrt	0baf5dbda595	L
 kaiwater/wrt_release	26.12.16_03.44.07_jdcloud_ipq60xx_libwrt	0baf5dbda595	LibWrt 25.12-nss, kernel 6.12.121, Dropbear 2026.95-r1, AX6600
 kaiwater/wrt_release	26.12.16_04.09.18_xiaomi_ax3600_libwrt	0baf5dbda595	LibWrt 25.12-nss, kernel 6.12.121, Dropbear 2026.95-r1, AX3600
 kaiwater/wrt_release	26.12.16_23.16.19_tenda_be12_pro_openwrt	854072395ffccf5b110984539bb52b05c9e822a9	BE12 Pro OpenWrt mainline, kernel 6.18.67, mt76 2026.12.09, mt7996 beacon protection, OpenClash
+kaiwater/wrt_release	26.12.22_10.46.04_xiaomi_ax6000_nss_edma	1d9f6fc1ece4bcff3068bd11e62793f643a73772	Xiaomi AX6000 NSS-EDMA, kernel 6.18.68, Dropbear 2026.95-r2
