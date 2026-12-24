@@ -59,3 +59,4 @@ kaiwater/wrt_release	26.12.16_23.16.19_tenda_be12_pro_openwrt	854072395ffccf5b11
 kaiwater/wrt_release	26.12.22_10.46.04_xiaomi_ax6000_nss_edma	1d9f6fc1ece4bcff3068bd11e62793f643a73772	Xiaomi AX6000 NSS-EDMA, kernel 6.18.68, Dropbear 2026.95-r2
 kaiwater/wrt_release	26.12.22_16.56.14_tenda_be12_pro_openwrt	bc72d8f74be9a242ae4f2e286805480958c2b863	BE12 Pro OpenWrt mainline, kernel 6.18.68, mt76 2026.12.17, beacon protection, OpenClash
 kaiwater/immortalwrt-mt798x-build	mtwifi-sae-accept-v1.2-rc1	7496b505c0e6b50e13bc401fd68be8b71ad0e145	mt_wifi 7.6.7.3 PSK/SAE AP hardening candidate 9006-9009, kernel 6.12.118, RAX3000Me 256M/WR30U stock
+kaiwater/wrt_release	26.12.24_09.26.14_jdcloud_ipq60xx_ppe_nss	7344ffaeef56	openwrt-ppe-nss 7.3.10, AX6600 NSS Wi-Fi/PPE generic baseline, F2FS, PassWall+OpenClash, OAF excluded
