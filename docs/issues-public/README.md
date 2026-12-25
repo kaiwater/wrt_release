@@ -25,3 +25,6 @@
     [9007](patches/9007-mtwifi-ap-no-native-owe.patch) /
     [9008](patches/9008-mtwifi-ap-preserve-foreign-bss.patch) /
     [9009](patches/9009-mtwifi-sae-bound-assoc.patch) 补丁（预发布候选）
+- [mt_wifi 7.6.7.3 v1.2-rc2 固件与升级验证](2026-12-25-mtwifi-v1.2-rc2.md)
+  - 同步 chasey 25.12、内核 6.12.122、MT7981 firmware 20261117，
+    RAX3000M/Me 与 WR30U 六镜像发布（预发布候选）

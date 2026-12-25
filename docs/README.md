@@ -30,6 +30,8 @@
 - [软件包清单](package-inventory.md)
 - [mt_wifi 7.6.7.3 v1.2-rc1 候选与受控 PoC 回归](issues-public/2026-12-22-mtwifi-v1.2-rc1.md)
   — 9006–9009 预发布候选、两台设备升级与安全回归结果
+- [mt_wifi 7.6.7.3 v1.2-rc2 固件与升级验证](issues-public/2026-12-25-mtwifi-v1.2-rc2.md)
+  — 同步 chasey 25.12、内核 6.12.122、MT7981 firmware 20261117、六镜像发布
 
 ## 其它
 
