@@ -60,6 +60,7 @@ kaiwater/wrt_release	26.12.22_10.46.04_xiaomi_ax6000_nss_edma	1d9f6fc1ece4bcff30
 kaiwater/wrt_release	26.12.22_16.56.14_tenda_be12_pro_openwrt	bc72d8f74be9a242ae4f2e286805480958c2b863	BE12 Pro OpenWrt mainline, kernel 6.18.68, mt76 2026.12.17, beacon protection, OpenClash
 kaiwater/immortalwrt-mt798x-build	mtwifi-sae-accept-v1.2-rc1	7496b505c0e6b50e13bc401fd68be8b71ad0e145	mt_wifi 7.6.7.3 PSK/SAE AP hardening candidate 9006-9009, kernel 6.12.118, RAX3000Me 256M/WR30U stock
 kaiwater/immortalwrt-mt798x-build	mtwifi-sae-accept-v1.2-rc2	f344d1f8c7b1f12a2426d419054fe1f691cc78fa	mt_wifi 7.6.7.3 hardening 9006-9009, chasey 25.12 sync, kernel 6.12.122, Dropbear 2026.95-r2, MT7981 fw 20261117, RAX3000Me 256M/WR30U stock
+kaiwater/immortalwrt-mt798x-build	mtwifi-sae-accept-v1.2-rc3	910bfbd0304f6868a510c83387062129d04c368b	mt_wifi 7.6.7.3 9003 v3 (9010 SAE reclaim fastpath, 9009-safe), kernel 6.12.122, Dropbear 2026.95-r2, MT7981 fw 20261117, RAX3000Me 256M/WR30U stock
 kaiwater/wrt_release	26.12.24_09.26.14_jdcloud_ipq60xx_ppe_nss	7344ffaeef56	openwrt-ppe-nss 7.3.10, AX6600 NSS Wi-Fi/PPE generic baseline, F2FS, PassWall+OpenClash, OAF excluded
 kaiwater/wrt_release	26.12.24_12.42.04_aliyun_ap8220_ppe_nss	7344ffaeef56	openwrt-ppe-nss 7.3.10, AP8220 PassWall generic baseline, NSS Wi-Fi/PPE, UBIFS, OAF excluded
 kaiwater/wrt_release	26.12.24_13.21.53_aliyun_ap8220_1g_oc_ppe_nss	7344ffaeef56	openwrt-ppe-nss 7.3.10, AP8220 OpenClash (PassWall+OpenClash) generic baseline, NSS Wi-Fi/PPE, UBIFS, OAF excluded
