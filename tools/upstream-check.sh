@@ -1,126 +1,28 @@
 #!/usr/bin/env bash
-# 对比五条固件线的上游新增提交。
+# 按设备实际 runtime 快照对比各上游的新增提交。
 #
 # 用法:
 #   ./tools/upstream-check.sh            # 只输出摘要和每条线的新提交
 #   MAX_COMMITS=60 ./tools/upstream-check.sh
 #
-# 依赖: gh（已登录）、curl 不需要
+# 依赖: gh（已登录）
 #
-# 五条线:
-#   1) LibWrt         LiBwrt/LibWrt 25.12-nss        （AX6600 / JD CS-02，含 AX3600 / AP8220）
-#   2) AP8220         跟随最近一次 AP8220 release 正文里声明的上游
-#                     （2026-11-28 起为 LibWrt 25.12-nss；更早为 VIKINGYFY main）
-#   3) chasey wifi7   chasey-dev/immortalwrt-mt798x-rebase 25.12-dev-wifi7（BE12 Pro）
-#   4) chasey 25.12   chasey-dev/immortalwrt-mt798x-rebase 25.12（RAX3000M）
-#   5) NSS-EDMA       kuncy7/openwrt-nss-edma c3po-tag-8021q（Xiaomi AX6000 轻合并）
-#
-# 基线取自各自最近一次 release：
-#   1-3: release 正文里的 "Upstream: ... @ <rev>" 或 "Source: ... @ <rev>"
-#   4:   tools/release-baseline.tsv 里记录的、该 release 使用的 chasey commit
-#   5:   auto/xiaomi_ax6000_nss_edma/.last_sync_commit
-# 取不到时回退为 release 日期之前的最后一个上游提交；
-# release 不存在（例如仓库重建后）时回退到 tools/upstream-baseline.tsv。
-#
-# 1) 之后会额外列出 LibWrt 线内各设备（AX6600 / AX3600 / AP8220）各自落后 HEAD 多少，
-#    因为同一条上游线里，每台设备最近一次 release 的基线可能不同。
+# 数据源: tools/runtime-commits.txt（由 tools/runtime-commits.sh 采集，本地忽略）
+#   - 每个非 ignore、且 devices 非空的 repo/branch/commit 组合生成一条线；
+#   - 基线即该组合记录的 runtime commit；
+#   - 没有设备指向的仓库/分支不会出现；文件不存在时直接报错，不回退固定线名。
 
 set -uo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 GH=${GH:-gh}
-REL_REPO=${REL_REPO:-kaiwater/wrt_release}
-BUILD_REPO=${BUILD_REPO:-kaiwater/immortalwrt-mt798x-build}
-LEGACY_REPO=${LEGACY_REPO:-kaiwater/immortalwrt-mt798x-25.12}
-BASELINE_FILE=${BASELINE_FILE:-$SCRIPT_DIR/release-baseline.tsv}
-CHASEY_REPO=${CHASEY_REPO:-chasey-dev/immortalwrt-mt798x-rebase}
 MAX_COMMITS=${MAX_COMMITS:-30}
-LIBWRT_DEVICES=${LIBWRT_DEVICES:-"jdcloud_ipq60xx_libwrt xiaomi_ax3600_libwrt aliyun_ap8220_libwrt"}
-BASELINE_FALLBACK=${BASELINE_FALLBACK:-$SCRIPT_DIR/upstream-baseline.tsv}
+SNAPSHOT_FILE=${SNAPSHOT_FILE:-$SCRIPT_DIR/runtime-commits.txt}
 
 die() { echo "$*" >&2; exit 1; }
 
 command -v "$GH" >/dev/null 2>&1 || die "需要 gh CLI"
 "$GH" auth status >/dev/null 2>&1 || die "gh 未登录，先执行 gh auth login"
-
-latest_release_for() { # model-substring
-	# 按 publishedAt 排序：多个 tag 可能指向同一个构建仓库 commit，
-	# 此时 createdAt 相同，不能用来判断哪次 release 更新。
-	"$GH" release list -R "$REL_REPO" --limit 100 --json tagName,isDraft,publishedAt,createdAt \
-		--jq '.[] | select(.isDraft|not) | [.tagName, (.publishedAt // .createdAt)] | @tsv' |
-		sort -t "$(printf '\t')" -k2,2r |
-		awk -v m="$1" 'index($1, m) { print $1; exit }'
-}
-
-release_source_rev() { # tag
-	"$GH" release view "$1" -R "$REL_REPO" --json body --jq '.body' 2>/dev/null |
-		sed -n 's/.*@[[:space:]]*`\{0,1\}\([0-9a-f]\{7,40\}\)`\{0,1\}.*/\1/p' | head -n1
-}
-
-release_upstream() { # tag -> "<owner/repo>\t<branch>"（从 release 正文的 Upstream/Source 行解析）
-	# 注意：release 正文可能把 repo 写成 `owner/repo`（带反引号）。这里必须去掉
-	# 反引号、URL 前缀和 .git 后缀，否则会拼出 repos/`owner/repo`/... 并 404。
-	"$GH" release view "$1" -R "$REL_REPO" --json body --jq '.body' 2>/dev/null |
-		awk '
-			/Upstream:/ {
-				for (i = 1; i < NF; i++)
-					if ($i == "Upstream:") {
-						repo = $(i+1)
-						branch = $(i+2)
-						gsub(/^`|`$/, "", repo)
-						gsub(/^`|`$/, "", branch)
-						gsub(/^https?:\/\/github\.com\//, "", repo)
-						sub(/\.git$/, "", repo)
-						print repo "\t" branch; exit
-					}
-			}
-			/Source:/ {
-				for (i = 1; i < NF; i++)
-					if ($i == "Source:") {
-						repo = $(i+1)
-						gsub(/^`|`$/, "", repo)
-						gsub(/^https?:\/\/github\.com\//, "", repo)
-						sub(/\.git$/, "", repo)
-						print repo "\t" "main"; exit
-					}
-			}
-		'
-}
-
-release_date() { # tag -> YYYY-MM-DD
-	"$GH" release view "$1" -R "$REL_REPO" --json publishedAt,createdAt --jq '(.publishedAt // .createdAt)' 2>/dev/null |
-		cut -c1-10
-}
-
-head_of() { # repo branch
-	"$GH" api "repos/$1/commits/$2" --jq '.sha' 2>/dev/null
-}
-
-first_commit_before() { # repo branch YYYY-MM-DD
-	"$GH" api "repos/$1/commits?sha=$2&until=${3}T23:59:59Z&per_page=1" --jq '.[0].sha' 2>/dev/null
-}
-
-release_baseline_sha() { # repo tag -> chasey commit recorded in release-baseline.tsv
-	[ -f "$BASELINE_FILE" ] || return 0
-	awk -F'\t' -v r="$1" -v t="$2" '$1 == r && $2 == t { print $3; exit }' "$BASELINE_FILE"
-}
-
-fallback_row() { # key -> repo<TAB>branch<TAB>sha（release 不存在时使用）
-	[ -f "$BASELINE_FALLBACK" ] || return 0
-	awk -F'\t' -v k="$1" '$1 == k { print $2 "\t" $3 "\t" $4; exit }' "$BASELINE_FALLBACK"
-}
-
-latest_release_any() { # repo <TAB> tag <TAB> publishedAt, newest first
-	local repo
-	for repo in "$BUILD_REPO" "$LEGACY_REPO"; do
-		"$GH" release list -R "$repo" --limit 100 --json tagName,isDraft,publishedAt,createdAt \
-			--jq '.[] | select(.isDraft|not) | [.tagName, (.publishedAt // .createdAt)] | @tsv' 2>/dev/null |
-			while IFS=$'\t' read -r tag created; do
-				[ -n "${tag:-}" ] || continue
-				printf '%s\t%s\t%s\n' "$repo" "$tag" "$created"
-			done
-	done | sort -t "$(printf '\t')" -k3,3r
-}
 
 classify() {
 	local s
@@ -158,7 +60,7 @@ track() { # name repo branch base note
 	fi
 
 	echo "  基线: ${base:0:12}  (${note})"
-	head=$(head_of "$repo" "$branch")
+	head=$("$GH" api "repos/$repo/commits/$branch" --jq '.sha' 2>/dev/null)
 	if ! printf '%s' "$head" | grep -Eq '^[0-9a-f]{40}$'; then
 		echo "  读取上游 HEAD 失败（repo/branch 解析异常）"
 		SUM_NAME+=("$name"); SUM_DELTA+=("?"); SUM_NOTE+=("head-error")
@@ -209,151 +111,41 @@ track() { # name repo branch base note
 	SUM_NAME+=("$name"); SUM_DELTA+=("+$ahead"); SUM_NOTE+=("$note_rec")
 }
 
-# 1) LibWrt
-tag=$(latest_release_for "jdcloud_ipq60xx_libwrt")
-base=""
-if [ -n "$tag" ]; then
-	base=$(release_baseline_sha "$REL_REPO" "$tag")
-	[ -z "$base" ] && base=$(release_source_rev "$tag")
-	[ -z "$base" ] && base=$(first_commit_before "LiBwrt/LibWrt" "25.12-nss" "$(release_date "$tag")")
-fi
-if [ -z "$base" ]; then
-	row=$(fallback_row libwrt)
-	[ -n "$row" ] && base=$(printf '%s\n' "$row" | cut -f3)
-fi
-track "LibWrt 25.12-nss (AX6600 / CS-02)" "LiBwrt/LibWrt" "25.12-nss" "$base" "$([ -n "$tag" ] && echo "release $tag" || echo "baseline-file")"
-
-# 1b) LibWrt 线内各设备：同一条上游线，但每台设备最近一次 release 的基线不同，
-#     这里单独列出各自落后 HEAD 多少，决定谁需要重编。
-libwrt_device_baselines() {
-	local dev tag sha head cmp
-	head=$(head_of "LiBwrt/LibWrt" "25.12-nss")
-	[ -n "$head" ] || return 0
-	echo "  线内设备基线（相对 HEAD ${head:0:8}）:"
-	for dev in $LIBWRT_DEVICES; do
-		tag=$(latest_release_for "$dev")
-		if [ -z "$tag" ]; then
-			row=$(fallback_row "dev-$dev")
-			if [ -n "$row" ]; then
-				sha=$(printf '%s\n' "$row" | cut -f3)
-				cmp=$("$GH" api "repos/LiBwrt/LibWrt/compare/${sha}...25.12-nss" --jq '.ahead_by' 2>/dev/null)
-				if [ -n "$cmp" ]; then
-					printf '    %-26s %s  +%s\n' "$dev" "${sha:0:8}" "$cmp"
-				else
-					printf '    %-26s %s  ?\n' "$dev" "${sha:0:8}"
-				fi
-				continue
-			fi
-			printf '    %-26s %s\n' "$dev" "无 release"
-			continue
-		fi
-		sha=$(release_source_rev "$tag")
-		if [ -z "$sha" ]; then
-			printf '    %-26s %s\n' "$dev" "取不到基线"
-			continue
-		fi
-		cmp=$("$GH" api "repos/LiBwrt/LibWrt/compare/${sha}...25.12-nss" --jq '.ahead_by' 2>/dev/null)
-		if [ -n "$cmp" ]; then
-			printf '    %-26s %s  +%s\n' "$dev" "${sha:0:8}" "$cmp"
-		else
-			printf '    %-26s %s  ?\n' "$dev" "${sha:0:8}"
-		fi
-	done
-	echo "    基线来源: 最近一次 release；缺失时用 tools/upstream-baseline.tsv"
+snapshot_tracks() {
+	local rows r b c models devs
+	# 严格按实际生效（非 ignore、设备非空）的 repo/branch/commit 分组。
+	rows=$(awk -F'\t' '
+		$0 ~ /^#/ || NF < 5 { next }
+		$2 == "" || $3 == "" || $4 == "" || $5 == "" { next }
+		{
+			ignored = 0
+			for (i = 6; i <= NF; i++) if (tolower($i) == "ignore") ignored = 1
+			if (ignored) next
+			key = $2 FS $3 FS $4
+			if (!(key in seen)) { order[++cnt] = key; seen[key] = 1 }
+			devs[key] = devs[key] ? devs[key] "," $5 : $5
+			if (index("," models[key] ",", "," $1 ",") == 0)
+				models[key] = models[key] ? models[key] "," $1 : $1
+		}
+		END {
+			for (i = 1; i <= cnt; i++) {
+				split(order[i], a, FS)
+				print a[1] FS a[2] FS a[3] FS models[order[i]] FS devs[order[i]]
+			}
+		}
+	' "$SNAPSHOT_FILE")
+	if [ -z "$rows" ]; then
+		echo "（runtime snapshot 没有有效的跟踪行：检查 ignore 或设备列表）"
+		return 0
+	fi
+	while IFS=$'\t' read -r r b c models devs; do
+		[ -n "${r:-}" ] || continue
+		track "$r @ $b [$models: $devs]" "$r" "$b" "$c" "runtime snapshot ($models: $devs)"
+	done <<<"$rows"
 }
-libwrt_device_baselines
 
-# 2) AP8220：跟随最近一次 AP8220 release 实际使用的上游
-#    （2026-11-28 起已从 VIKINGYFY main 切到 LibWrt 25.12-nss）
-tag=$(latest_release_for "aliyun_ap8220")
-repo="VIKINGYFY/immortalwrt"
-branch="main"
-base=""
-if [ -n "$tag" ]; then
-	up=$(release_upstream "$tag")
-	if [ -n "$up" ]; then
-		repo=${up%%$'\t'*}
-		branch=${up#*$'\t'}
-	fi
-	base=$(release_source_rev "$tag")
-	[ -z "$base" ] && base=$(first_commit_before "$repo" "$branch" "$(release_date "$tag")")
-fi
-if [ -z "$base" ]; then
-	row=$(fallback_row ap8220)
-	if [ -n "$row" ]; then
-		repo=$(printf '%s\n' "$row" | cut -f1)
-		branch=$(printf '%s\n' "$row" | cut -f2)
-		base=$(printf '%s\n' "$row" | cut -f3)
-	fi
-fi
-track "AP8220 (release upstream)" "$repo" "$branch" "$base" "$([ -n "$tag" ] && echo "release $tag" || echo "baseline-file")"
-
-# 3) chasey wifi7 (BE12 Pro)
-tag=$(latest_release_for "tenda_be12_pro_immwrt")
-base=""
-if [ -n "$tag" ]; then
-	base=$(release_baseline_sha "$REL_REPO" "$tag")
-	[ -z "$base" ] && base=$(release_source_rev "$tag")
-	[ -z "$base" ] && base=$(first_commit_before "$CHASEY_REPO" "25.12-dev-wifi7" "$(release_date "$tag")")
-fi
-if [ -z "$base" ]; then
-	row=$(fallback_row chasey-wifi7)
-	[ -n "$row" ] && base=$(printf '%s\n' "$row" | cut -f3)
-fi
-track "chasey 25.12-dev-wifi7 (BE12 Pro)" "$CHASEY_REPO" "25.12-dev-wifi7" "$base" "$([ -n "$tag" ] && echo "release $tag" || echo "baseline-file")"
-
-# 4) chasey 25.12 (MT798x build)，基线取最近一次 release 对应的 chasey commit
-rax_repo=""
-rax_tag=""
-rax_created=""
-while IFS=$'\t' read -r r t c; do
-	[ -n "${t:-}" ] || continue
-	rax_repo=$r
-	rax_tag=$t
-	rax_created=$c
-	break
-done < <(latest_release_any)
-
-base=""
-if [ -n "$rax_tag" ]; then
-	base=$(release_baseline_sha "$rax_repo" "$rax_tag")
-	# 旧逻辑兜底：构建缓存 key 里的 upstream commit
-	if [ -z "$base" ]; then
-		cache_date=${rax_created:0:10}
-		cache_date=${cache_date//-/}
-		cache_key=$("$GH" api "repos/$rax_repo/actions/caches" --jq '.actions_caches[].key' 2>/dev/null |
-			grep -m1 -- "-${cache_date}-" || true)
-		[ -n "$cache_key" ] && base=$(printf '%s' "$cache_key" | sed -n 's/.*-staging-\([0-9a-f]\{40\}\)-.*/\1/p')
-	fi
-	# 最后按 release 日期回退
-	[ -z "$base" ] && base=$(first_commit_before "$CHASEY_REPO" "25.12" "${rax_created:0:10}")
-fi
-if [ -z "$base" ]; then
-	row=$(fallback_row chasey-25.12)
-	[ -n "$row" ] && base=$(printf '%s\n' "$row" | cut -f3)
-fi
-track "chasey 25.12 (MT798x build)" "$CHASEY_REPO" "25.12" "$base" "release ${rax_tag:-baseline-file} @ ${rax_repo:-baseline-file}"
-
-# 5) NSS-EDMA (Xiaomi AX6000 轻合并)
-#    基线是本地构建记录的 .last_sync_commit；没有时回退到
-#    tools/upstream-baseline.tsv 的 nss-edma 行。
-nss_pin_file="$SCRIPT_DIR/../auto/xiaomi_ax6000_nss_edma/.last_sync_commit"
-nss_repo="kuncy7/openwrt-nss-edma"
-nss_branch="c3po-tag-8021q"
-base=""
-if [ -f "$nss_pin_file" ]; then
-	base=$(tr -d '[:space:]' <"$nss_pin_file")
-fi
-if [ -z "$base" ]; then
-	row=$(fallback_row nss-edma)
-	if [ -n "$row" ]; then
-		nss_repo=$(printf '%s\n' "$row" | cut -f1)
-		nss_branch=$(printf '%s\n' "$row" | cut -f2)
-		base=$(printf '%s\n' "$row" | cut -f3)
-	fi
-fi
-track "NSS-EDMA (Xiaomi AX6000)" "$nss_repo" "$nss_branch" "$base" \
-	"$([ -f "$nss_pin_file" ] && echo "local builder pin" || echo "baseline-file")"
+[ -f "$SNAPSHOT_FILE" ] || die "缺少 runtime snapshot: $SNAPSHOT_FILE（先运行 ./tools/runtime-commits.sh）"
+snapshot_tracks
 
 # 摘要
 echo

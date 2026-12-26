@@ -172,7 +172,9 @@ https://github.com/kenzok8/small-package.git
 - `wrt_core/deconfig/fragments/`：可组合配置片段。
 - `wrt_core/modules/`：模块化脚本，包括仓库准备、网络重试、feeds/custom_feed、源码修正、LuCI 修正、服务修正、验证、Docker、CUPS 等静态职责模块。
 - `wrt_core/patches/`：补丁、默认设置、Wi-Fi 初始化、NSS 诊断、PBR 规则和其他构建时注入文件。
-- `tools/upstream-check.sh`：本地对比四条固件线（LibWrt、AP8220 实际上游、chasey wifi7、chasey 25.12）相对最近一次 release 的上游新增提交，需要已登录的 `gh`。
+- `tools/upstream-check.sh`：按本地 `tools/runtime-commits.txt` 中实际生效的设备 runtime（repo / branch / commit）分组，对比各上游新增提交，需要已登录的 `gh`。
+- `tools/runtime-commits.sh`：SSH 采集设备 runtime 并增量更新 `tools/runtime-commits.txt`（保留旧记录与 ignore 标记）；设备清单模板为 `tools/ap-list.txt-example`。
+- `tools/update-branch.sh`：将 chasey mod fork 分支无冲突追平上游；遇冲突或失败立即停止，不 force。
 - `tools/check-sensitive.sh`：提交前扫描私网地址、MAC/BSSID、UUID、本机路径和私钥；已挂到 `.githooks/pre-commit`。
 - `sensitive/`：只在本机保存的现场信息（真实地址、eMMC UUID、SSID 等），除 `README.md` 外全部被 `.gitignore` 排除。
 

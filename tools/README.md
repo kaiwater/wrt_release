@@ -11,7 +11,9 @@
 | `/root/sta-patrol`（外部项目） | `.150` + `.151` | SSH 只读巡检部署/服务/DHCP/DNS/seen/kick；脚本与数据在 `/root/sta-patrol`、`/mnt/emmc/sta-patrol` | 10min tmpfs，6h eMMC；P2 错开 5/10 分钟 | 与 ap-patrol 独立，不共享脚本/锁/数据 |
 | `mtwifi-airquality/` | mt_wifi AP `.144/.146/.148/.149` | 5s 采样 `iwpriv stat` → `/tmp/mtwifi_airquality.dat`；提供 `getDbm_mtwifi.sh`、恢复包、升级后检查 | 5s 采样；S99 自启 | 不是长期巡检，不轮询其他 AP |
 | `getDbm-qca.sh` | QCA/mt76 AP | 部署为 `/root/getDbm.sh`，输出 `frequency/noise/noise_scope/noise_bg/sta_count`；由 `luci-app-commands` 的公开 `command` 节点（如 `cfg0a9944`）触发 | 由 HTTP 请求触发 | 不调度、不落盘 |
-| `upstream-check.sh` | 开发机 | 对比 LibWrt / AP8220 实际上游 / chasey / NSS-EDMA 上游提交，并列出 LibWrt 线内各设备落后 HEAD 多少 | 手动运行 | 不在 AP 上运行 |
+| `upstream-check.sh` | 开发机 | 严格按 `runtime-commits.txt` 中实际生效的 repo/branch/commit 分组对比上游新增提交 | 手动 / 每日巡检 | 不在 AP 上运行；不修改仓库 |
+| `runtime-commits.sh` | 开发机 | SSH 只读采集设备 runtime，增量更新 `runtime-commits.txt`（保留旧记录与 ignore） | 手动 / 刷机后 | 不构建、不刷机 |
+| `update-branch.sh` | 开发机 | 将 mod fork 分支无冲突追平 chasey 上游；冲突/失败即停止 | 每日同步 / 手动 | 不 force、不改本地工作树 |
 | `watch-nss-edma.sh` | 开发机 / GHA | 对比 `kuncy7/openwrt-nss-edma` pin 与 HEAD；`OPEN_ISSUE=1` 时创建/更新 issue | 每日 GHA；也可手动 | 不构建固件 |
 | `smb-discovery-check.sh` | OpenWrt AP（只读） | 检查 ksmbd 的 WSD/LLMNR 名字发现 | 手动运行 | 与 WiFi 巡检无关 |
 | `check-sensitive.sh` | 开发机 | 提交前扫描私网地址 / MAC / UUID / 本机路径 / 私钥，以及 `sensitive/deny-models.txt` 里的型号 | `git commit` 前（pre-commit） | 不扫描 `sensitive/` |
@@ -57,8 +59,14 @@ tools/mtwifi-airquality/README.md
 # QCA/mt76 的 getDbm 模板
 tools/getDbm-qca.sh
 
-# 上游固件提交检查
+# 采集设备 runtime 快照（先复制 tools/ap-list.txt-example 为 tools/ap-list.txt）
+tools/runtime-commits.sh
+
+# 上游固件提交检查（按 runtime 快照中的实际 repo/branch 分组）
 tools/upstream-check.sh
+
+# chasey mod fork 无冲突同步上游
+tools/update-branch.sh
 
 # AX6000 NSS-EDMA 单线上游检查（GHA 每日跑的那支）
 tools/watch-nss-edma.sh
