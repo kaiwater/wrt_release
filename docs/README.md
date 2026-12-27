@@ -34,6 +34,8 @@
   — 同步 chasey 25.12、内核 6.12.122、MT7981 firmware 20261117、六镜像发布
 - [mt_wifi 7.6.7.3 v1.2-rc3 固件与升级验证](issues-public/2026-12-26-mtwifi-v1.2-rc3.md)
   — 加入 9003 v3（`9010` SAE 回收快路径）、保持 9009 严格绑定、六镜像发布
+- [mt_wifi 7.6.7.3 v1.2-rc3 正式发布前验收 TODO（归档）](issues-public/2026-12-27-mtwifi-v1.2-rc3-release-todo.md)
+  — 提取时的 P0/P1 待办、已完成冻结项与长期安全跟踪项
 
 ## 其它
 
