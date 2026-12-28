@@ -36,6 +36,8 @@
   — 加入 9003 v3（`9010` SAE 回收快路径）、保持 9009 严格绑定、六镜像发布
 - [mt_wifi 7.6.7.3 v1.2-rc3 正式发布前验收 TODO（归档）](issues-public/2026-12-27-mtwifi-v1.2-rc3-release-todo.md)
   — 提取时的 P0/P1 待办、已完成冻结项与长期安全跟踪项
+- [mt_wifi 7.6.7.3 v1.3-test 固件与升级验证](issues-public/2026-12-29-mtwifi-v1.3-test.md)
+  — 9011 OWE Transition 边界加固、9012 构建固件门禁、RAX3000M/Me 四机型测试
 
 ## 其它
 
