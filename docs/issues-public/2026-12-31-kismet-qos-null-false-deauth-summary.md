@@ -1,7 +1,7 @@
 # Kismet DEAUTHFLOODSUMMARY 假阳性：QoS Null 数据帧被 duplicate fast-path 当作 Deauth 聚合
 
 > 日期：2026-12-31
-> 状态：根因已定位；离线 hotfix 已完成 HF01–HF04（Normal 153 项 + ASan/UBSan 129 项全部通过）；离线 RC tag `deauth-type-guard-hf04-rc1`；**生产部署待单独审批，当前生产仍为 `dfd8cfc7...`**
+> 状态：根因已定位；离线 hotfix 已完成 HF01–HF04（Normal 153/153；ASan/UBSan 129/129，**PASS WITH DOCUMENTED EXCLUSIONS**，**LeakSanitizer NOT VERIFIED**）；离线 RC tag `deauth-type-guard-hf04-rc1`；**生产部署待单独审批，当前生产仍为 `dfd8cfc7...`**
 > 补丁：`patches/2026-12-31-kismet-deauth-management-type-guard.patch`
 > 影响组件：Kismet Wi-Fi deauth event aggregator V1（`phy_80211.cc` duplicate fast-path）
 > 受影响构建示例：本地 Kismet 二进制 SHA256 `dfd8cfc7b0e72d2e18dbd925043007be9428b8597c9e23450ea42ee1a6d8cf13`（Kismet 2026.10.R1 基线 + deauth event aggregator V1）
@@ -144,7 +144,7 @@ if (in_pack == nullptr || dot11info == nullptr ||
 | HF03 定向正负回归 + 现有 deauth 全套 | 已通过 |
 | HF04-A Disassoc 正向 / 混合 QoS Null+Deauth 补强 + 全套 deauth | 已通过（30/30） |
 | HF04-B 更广 Kismet 回归（Normal build） | 已通过（153/153） |
-| HF04-C ASan / UBSan 新构建与回归 | 已通过（129/129，无 sanitizer 报告） |
+| HF04-C ASan / UBSan 新构建与回归 | 已通过（129/129；PASS WITH DOCUMENTED EXCLUSIONS；LSan 未验证） |
 | 生产部署 | 未批准 / 未部署 |
 | 历史 SQLite/JSONL/日报原始证据 | 不自动删除或改写 |
 
@@ -194,10 +194,10 @@ if (in_pack == nullptr || dot11info == nullptr ||
   - `test/dot11_ba_observation/run.sh` 35/35
   - `final_acceptance.sh` 7/7、`rc2_acceptance.sh` 15/15
   - `clock_jump.sh`、`slow_io_aggregate.sh`、`shutdown_timeout.sh` 各 1/1
-- ASan/UBSan 回归（全部 rc=0，129/129，无 `/tmp/asan-*`/`/tmp/ubsan-*` 非空报告文件）：
+- ASan/UBSan 回归（全部 rc=0，129/129；**PASS WITH DOCUMENTED EXCLUSIONS；LSan NOT VERIFIED**；运行期未产生非空 ASan/UBSan 报告文件）：
   - deauth 30/30、protocol anomaly 30/30、BSS Color 9/9
   - BA observation 35/35、final 7/7、rc2 15/15
   - clock_jump、slow_io_aggregate、shutdown_timeout 各 1/1
-- Sanitizer 构建/运行说明：沿用既有 `-fsanitize=address,undefined -fno-omit-frame-pointer -O1`，保留既有的仅对 `trackedelement.cc` 关闭 UBSan vptr 检查的排除项；运行时使用 `ASAN_OPTIONS=use_sigaltstack=0:detect_leaks=0`（`use_sigaltstack=0` 为既有披露例外；`detect_leaks=0` 用于屏蔽既有进程退出 `main` 路径的 LeakSanitizer 噪声，本轮无新增 ASan/UBSan 运行期报告，未新增源码级排除项）。
+- Sanitizer 构建/运行说明：沿用既有 `-fsanitize=address,undefined -fno-omit-frame-pointer -O1` 与仅对 `trackedelement.cc` 关闭 UBSan vptr 检查的既有源码级例外；运行时 `ASAN_OPTIONS=use_sigaltstack=0:detect_leaks=0`（`use_sigaltstack=0` 为既有运行期例外；`detect_leaks=0` 表示 LeakSanitizer 未执行有效泄漏检测 → **LSan NOT VERIFIED**；TSan 未执行）。本轮无新增 ASan/UBSan 运行期错误，也没有将 LSan 未执行解释为内存泄漏验收通过。
 - 生产不变量：生产 `/usr/bin/kismet` SHA256 仍为 `dfd8cfc7b0e72d2e18dbd925043007be9428b8597c9e23450ea42ee1a6d8cf13`，未重启/替换；未合入 Gate B 候选；DR03 展示层与 DR-SEM-01 未改动。
 - 局限：仅完成离线验收，尚未生产 canary/部署；本记录证明该批 QoS Null 告警为假阳性，不排除环境中其他时间点存在真实 Deauth 帧。
