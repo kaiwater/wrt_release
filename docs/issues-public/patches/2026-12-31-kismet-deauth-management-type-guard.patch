@@ -1,0 +1,120 @@
+diff --git a/phy_80211.cc b/phy_80211.cc
+index 61d7449..b576c5e 100644
+--- a/phy_80211.cc
++++ b/phy_80211.cc
+@@ -2404,7 +2404,8 @@ int kis_80211_phy::packet_dot11_common_classifier(CHAINCALL_PARMS) {
+ 
+         // Feed duplicates to the deauth event aggregator before the duplicate fast
+         // path returns; the unique path is fed from the DEAUTHFLOOD block below.
+-        if ((dot11info->subtype == packet_sub_deauthentication ||
++        if (dot11info->type == packet_management &&
++                (dot11info->subtype == packet_sub_deauthentication ||
+                     dot11info->subtype == packet_sub_disassociation) &&
+                 dot11info->bssid_mac != Globalreg::globalreg->empty_mac &&
+                 !(dot11info->bssid_mac.bitwise_and(Globalreg::globalreg->multicast_mac))) {
+@@ -7939,7 +7940,10 @@ void kis_80211_phy::deauth_event_flush_idle(bool force) {
+ 
+ void kis_80211_phy::deauth_event_feed(const std::shared_ptr<kis_packet>& in_pack,
+         const std::shared_ptr<dot11_packinfo>& dot11info, bool unique) {
+-    if (in_pack == nullptr || dot11info == nullptr)
++    if (in_pack == nullptr || dot11info == nullptr ||
++            dot11info->type != packet_management ||
++            (dot11info->subtype != packet_sub_deauthentication &&
++             dot11info->subtype != packet_sub_disassociation))
+         return;
+ 
+     auto bssid = dot11info->bssid_mac;
+diff --git a/test/dot11_deauth/README.md b/test/dot11_deauth/README.md
+index 9da1e86..2857547 100644
+--- a/test/dot11_deauth/README.md
++++ b/test/dot11_deauth/README.md
+@@ -13,6 +13,10 @@ Scenarios:
+ | Scenario | Expected alerts |
+ |---|---|
+ | `normal_ap_deauth` | none |
++| `data_ie` | none |
++| `qos_null_duplicate` | none (QoS Null data subtype 12 duplicates must not enter deauth aggregator/JSONL) |
++| `qos_null_unique` | none |
++| `qos_cf_poll_nod_duplicate` | none (data subtype 10 duplicates must not enter disassoc aggregator/JSONL) |
+ | `normal_broadcast` | `BCASTDISCON` |
+ | `zero_bssid` | `NULLBSSIDDEAUTH` |
+ | `zero_source` | `NULLBSSIDDEAUTH` |
+diff --git a/test/dot11_deauth/deauth_pcaps.py b/test/dot11_deauth/deauth_pcaps.py
+index a82d827..45c3fce 100644
+--- a/test/dot11_deauth/deauth_pcaps.py
++++ b/test/dot11_deauth/deauth_pcaps.py
+@@ -158,6 +158,21 @@ def build(name):
+         out.append((t, data_frame(AP_A, CL, AP_A, 801, b"\x03\x32" + b"B" * 50)))
+         t += 20000
+         out.append((t, data_frame(AP_A, CL, AP_A, 802, b"\x00\x32" + b"C" * 50, subtype=2)))
++    elif name == "qos_null_duplicate":
++        # QoS Null data subtype 12 shares the numeric subtype of Deauth.  Repeated
++        # identical frames are Kismet native duplicates and must never enter the
++        # deauth aggregator via the duplicate fast path.
++        for i in range(12):
++            out.append((t + i * 20000, data_frame(AP_A, CL, AP_A, 113, b"\x06\x00", subtype=12)))
++    elif name == "qos_null_unique":
++        # Same QoS Null subtype, but unique sequence numbers: unique data path must
++        # also not enter the deauth aggregator.
++        for i in range(12):
++            out.append((t + i * 20000, data_frame(AP_A, CL, AP_A, 113 + i, b"\x06\x00", subtype=12)))
++    elif name == "qos_cf_poll_nod_duplicate":
++        # Data subtype 10 shares the numeric subtype of Disassociation.
++        for i in range(12):
++            out.append((t + i * 20000, data_frame(AP_A, CL, AP_A, 213, b"\x00\x00", subtype=10)))
+     elif name == "mgmt_bad_ie":
+         # True positive: a real management beacon with an over-long SSID must
+         # still raise LONGSSID.
+diff --git a/test/dot11_deauth/run.sh b/test/dot11_deauth/run.sh
+index f5839ae..f58d1e3 100755
+--- a/test/dot11_deauth/run.sh
++++ b/test/dot11_deauth/run.sh
+@@ -16,6 +16,9 @@ expect() {
+     case "$1" in
+         normal_ap_deauth)  echo "" ;;
+         data_ie)           echo "" ;;
++        qos_null_duplicate) echo "" ;;
++        qos_null_unique) echo "" ;;
++        qos_cf_poll_nod_duplicate) echo "" ;;
+         mgmt_bad_ie)       echo "LONGSSID" ;;
+         chan_change)       echo "CHANCHANGE" ;;
+         bar_flood)         echo "BARFLOOD" ;;
+@@ -56,7 +59,7 @@ expect_text() {
+     esac
+ }
+ 
+-ORDER="normal_ap_deauth data_ie mgmt_bad_ie chan_change bar_flood ba_only deauth_flood retry_flood retry_identical seq_wrap deauth_flood_protected deauth_flood_sae deauth_flood_mfp_down deauth_flood_wpa2_sta deauth_flood_mfp_req deauth_flood_multi normal_broadcast zero_bssid zero_source disassoc_zero broadcast_zero foreign_bssid foreign_same_ssid known_bssid"
++ORDER="normal_ap_deauth data_ie qos_null_duplicate qos_null_unique qos_cf_poll_nod_duplicate mgmt_bad_ie chan_change bar_flood ba_only deauth_flood retry_flood retry_identical seq_wrap deauth_flood_protected deauth_flood_sae deauth_flood_mfp_down deauth_flood_wpa2_sta deauth_flood_mfp_req deauth_flood_multi normal_broadcast zero_bssid zero_source disassoc_zero broadcast_zero foreign_bssid foreign_same_ssid known_bssid"
+ 
+ printf "httpd_bind_address=127.0.0.1\nhttpd_port=%s\nremote_capture_enabled=false\nenable_logging=false\nhttpd_username=deauthtest\nhttpd_password=deauthtest\nhelper_binary_path=%s\ndeauth_event_log=%s\ndeauth_event_idle_ms=2000\nbarflood_alert=true\n" \
+     "$PORT" "$K" "$WORK/deauth-events.jsonl" > "$WORK/override.conf"
+@@ -64,6 +67,7 @@ printf "httpd_bind_address=127.0.0.1\nhttpd_port=%s\nremote_capture_enabled=fals
+ fail=0
+ for sc in ${@:-$ORDER}; do
+     mkdir -p "$WORK/$sc/home"
++    before_jsonl=$( [ -f "$WORK/deauth-events.jsonl" ] && wc -l < "$WORK/deauth-events.jsonl" | tr -d ' ' || echo 0 )
+     python3 -I "$HERE/deauth_pcaps.py" "$sc" "$WORK/$sc" > /dev/null || { echo "$sc: no pcap"; fail=1; continue; }
+ 
+     src=()
+@@ -98,6 +102,7 @@ for a in json.load(sys.stdin):
+ ')
+ 
+     kill $pid; wait $pid 2>/dev/null
++    after_jsonl=$( [ -f "$WORK/deauth-events.jsonl" ] && wc -l < "$WORK/deauth-events.jsonl" | tr -d ' ' || echo 0 )
+ 
+     if [ $alive = 0 ]; then
+         echo "FAIL $sc: Kismet exited before the alert query:"; tail -10 "$WORK/$sc/kismet.log"
+@@ -106,7 +111,12 @@ for a in json.load(sys.stdin):
+     fi
+ 
+     want=$(echo $(expect "$sc") | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')
+-    if [ "$sc" = "deauth_flood" ]; then
++    if [ "$sc" = "qos_null_duplicate" ] || [ "$sc" = "qos_null_unique" ] || [ "$sc" = "qos_cf_poll_nod_duplicate" ]; then
++        if [ "$after_jsonl" != "$before_jsonl" ]; then
++            echo "FAIL $sc: deauth event JSONL written for data frame ($before_jsonl -> $after_jsonl)"
++            fail=1
++        fi
++    elif [ "$sc" = "deauth_flood" ]; then
+         if ! python3 - "$WORK/deauth-events.jsonl" <<'PY'
+ import json, sys
+ try:
