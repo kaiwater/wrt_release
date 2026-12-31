@@ -1,7 +1,7 @@
 # Kismet DEAUTHFLOODSUMMARY 假阳性：QoS Null 数据帧被 duplicate fast-path 当作 Deauth 聚合
 
 > 日期：2026-12-31
-> 状态：根因已定位；离线 hotfix 已实现并通过定向回归与现有 deauth 全套回归（HF01–HF03）；完整回归/ASan/UBSan 与生产发布待后续审批（HF04）
+> 状态：根因已定位；离线 hotfix 已实现并通过 HF01–HF03 与 HF04-A 测试补强（扩展现有 deauth 全套 30/30）；更广 Kismet 回归/ASan/UBSan 与生产发布待后续审批（HF04-B/C）
 > 补丁：`patches/2026-12-31-kismet-deauth-management-type-guard.patch`
 > 影响组件：Kismet Wi-Fi deauth event aggregator V1（`phy_80211.cc` duplicate fast-path）
 > 受影响构建示例：本地 Kismet 二进制 SHA256 `dfd8cfc7b0e72d2e18dbd925043007be9428b8597c9e23450ea42ee1a6d8cf13`（Kismet 2026.10.R1 基线 + deauth event aggregator V1）
@@ -142,7 +142,9 @@ if (in_pack == nullptr || dot11info == nullptr ||
 | HF01 修复前复现（旧二进制） | 已完成 |
 | HF02 C++ type guard | 已完成（独立分支，未合入生产） |
 | HF03 定向正负回归 + 现有 deauth 全套 | 已通过 |
-| HF04 更广 Kismet 回归 / ASan / UBSan | 待执行 |
+| HF04-A Disassoc 正向 / 混合 QoS Null+Deauth 补强 + 全套 deauth | 已通过（30/30） |
+| HF04-B 更广 Kismet 回归（Normal build） | 待执行 |
+| HF04-C ASan / UBSan 新构建与回归 | 待执行 |
 | 生产部署 | 未批准 / 未部署 |
 | 历史 SQLite/JSONL/日报原始证据 | 不自动删除或改写 |
 
@@ -158,20 +160,24 @@ if (in_pack == nullptr || dot11info == nullptr ||
 
 ### 7.2 HF02 最小补丁
 
-分支 `fix/deauth-duplicate-frame-type-guard`（基于 `62e991e`，提交 `5562987`），仅改动 4 个文件：
+分支 `fix/deauth-duplicate-frame-type-guard`（基于 `62e991e`，生产代码提交 `5562987`，测试补强提交 `b9a7676`），共改动 4 个文件：
 
 - `phy_80211.cc`：
   - duplicate fast-path 增加 `dot11info->type == packet_management` 前置条件；
   - `deauth_event_feed()` 入口增加防御性 `type == packet_management` 且 subtype 为 Deauth/Disassoc 检查。
-- `test/dot11_deauth/deauth_pcaps.py`：新增 `qos_null_duplicate`、`qos_null_unique`、`qos_cf_poll_nod_duplicate` 场景。
-- `test/dot11_deauth/run.sh`：新增负向场景期望为空，并检查这些场景不新增 deauth JSONL 记录。
+- `test/dot11_deauth/deauth_pcaps.py`：新增负向 `qos_null_duplicate`、`qos_null_unique`、`qos_cf_poll_nod_duplicate`，正向 `disassoc_flood`、`disassoc_identical`，以及混合 `qos_deauth_mixed` 场景。
+- `test/dot11_deauth/run.sh`：新增场景断言及 deauth JSONL 校验（负向场景不得新增 JSONL；正向/混合场景验证 raw/unique/duplicate/reason 计数不被数据帧污染）。
 - `test/dot11_deauth/README.md`：补充场景说明。
 
-完整 diff 见 `patches/2026-12-31-kismet-deauth-management-type-guard.patch`。未修改告警阈值、Severity、JSONL Schema、索引/统计规则或 BARFLOOD/BA Session Stall 开关。
+完整 diff（含测试补强）见 `patches/2026-12-31-kismet-deauth-management-type-guard.patch`。未修改告警阈值、Severity、JSONL Schema、索引/统计规则或 BARFLOOD/BA Session Stall 开关。
 
 ### 7.3 HF03 回归结果
 
-- 新二进制（`62e991e` + `5562987`）SHA256：`bc5d50baa1e335b0e42caea6bb4f2e82126011a158948234a4c64893d36c7c00`。
+- 新二进制（`62e991e` + `5562987`，C++ 代码与最终 `b9a7676` 相同）SHA256：`bc5d50baa1e335b0e42caea6bb4f2e82126011a158948234a4c64893d36c7c00`。
 - 旧二进制对 `qos_null_duplicate` / `qos_cf_poll_nod_duplicate` 失败（误告警 + JSONL 污染）；新二进制与 `qos_null_unique` 均通过（0 告警、0 新增 JSONL）。
-- 现有 `test/dot11_deauth/run.sh` 全套 27/27 场景通过，包括 `deauth_flood`、`retry_flood`、`retry_identical`、`seq_wrap`、protected/SAE/MFP downgrade/STA/req、multi、foreign/zero/broadcast 等；真实 Deauth/Disassoc 聚合与 JSONL 语义计数保持一致。
-- 局限：尚未执行更广泛 Kismet 回归、ASan/UBSan、部署与生产 canary；生产二进制仍为 `dfd8cfc7...`。本记录证明该批 QoS Null 告警为假阳性，不排除环境中其他时间点存在真实 Deauth 帧。
+- 定向正负回归与扩展现有 `test/dot11_deauth/run.sh` 全套 **30/30** 场景通过，包括 `deauth_flood`、`retry_flood`、`retry_identical`、`seq_wrap`、protected/SAE/MFP downgrade/STA/req、multi、foreign/zero/broadcast 等；真实 Deauth/Disassoc 聚合与 JSONL 语义计数保持一致。
+- 新增 HF04-A 证据：
+  - `disassoc_flood`（management Disassoc AP→STA，unique seq）：`raw=12 unique=12 duplicate=0 reason=8 semantic=unique`，`DEAUTHFLOOD` + `DEAUTHFLOODSUMMARY` 正常；
+  - `disassoc_identical`（management Disassoc duplicate）：`raw=12 unique=1 duplicate=11 reason=8 semantic=mixed`，`DEAUTHFLOODSUMMARY` 正常；
+  - `qos_deauth_mixed`（同 BSSID 12 个 native-duplicate QoS Null + 12 个真实 management Deauth）：修复后 JSONL `raw=12 unique=12 duplicate=0 reason=7 semantic=unique`，`observed_dests` 仅含真实 STA；旧二进制为 `raw=23 unique=12 duplicate=11 semantic=mixed` 且 `observed_dests` 混入 AP BSSID，证明数据帧污染被消除。
+- 局限：HF04-B 更广 Kismet 回归、HF04-C ASan/UBSan、部署与生产 canary 尚未执行；生产二进制仍为 `dfd8cfc7...`。本记录证明该批 QoS Null 告警为假阳性，不排除环境中其他时间点存在真实 Deauth 帧。

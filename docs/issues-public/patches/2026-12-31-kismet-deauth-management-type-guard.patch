@@ -25,10 +25,10 @@ index 61d7449..b576c5e 100644
  
      auto bssid = dot11info->bssid_mac;
 diff --git a/test/dot11_deauth/README.md b/test/dot11_deauth/README.md
-index 9da1e86..2857547 100644
+index 9da1e86..fa45944 100644
 --- a/test/dot11_deauth/README.md
 +++ b/test/dot11_deauth/README.md
-@@ -13,6 +13,10 @@ Scenarios:
+@@ -13,6 +13,13 @@ Scenarios:
  | Scenario | Expected alerts |
  |---|---|
  | `normal_ap_deauth` | none |
@@ -36,14 +36,17 @@ index 9da1e86..2857547 100644
 +| `qos_null_duplicate` | none (QoS Null data subtype 12 duplicates must not enter deauth aggregator/JSONL) |
 +| `qos_null_unique` | none |
 +| `qos_cf_poll_nod_duplicate` | none (data subtype 10 duplicates must not enter disassoc aggregator/JSONL) |
++| `disassoc_flood` | `DEAUTHFLOOD` `DEAUTHFLOODSUMMARY` (valid management Disassoc unique positive control) |
++| `disassoc_identical` | `DEAUTHFLOODSUMMARY` (valid management Disassoc duplicate positive control) |
++| `qos_deauth_mixed` | `DEAUTHFLOOD` `DEAUTHFLOODSUMMARY` (same BSSID QoS Null + real Deauth; data frames must not pollute counts) |
  | `normal_broadcast` | `BCASTDISCON` |
  | `zero_bssid` | `NULLBSSIDDEAUTH` |
  | `zero_source` | `NULLBSSIDDEAUTH` |
 diff --git a/test/dot11_deauth/deauth_pcaps.py b/test/dot11_deauth/deauth_pcaps.py
-index a82d827..45c3fce 100644
+index a82d827..61b791c 100644
 --- a/test/dot11_deauth/deauth_pcaps.py
 +++ b/test/dot11_deauth/deauth_pcaps.py
-@@ -158,6 +158,21 @@ def build(name):
+@@ -158,6 +158,37 @@ def build(name):
          out.append((t, data_frame(AP_A, CL, AP_A, 801, b"\x03\x32" + b"B" * 50)))
          t += 20000
          out.append((t, data_frame(AP_A, CL, AP_A, 802, b"\x00\x32" + b"C" * 50, subtype=2)))
@@ -62,33 +65,58 @@ index a82d827..45c3fce 100644
 +        # Data subtype 10 shares the numeric subtype of Disassociation.
 +        for i in range(12):
 +            out.append((t + i * 20000, data_frame(AP_A, CL, AP_A, 213, b"\x00\x00", subtype=10)))
++    elif name == "disassoc_flood":
++        # Positive control: valid management Disassociation AP->STA, unique seqs.
++        for i in range(12):
++            out.append((t + i * 20000, disassoc(CL, AP_A, AP_A, 400 + i, reason=8)))
++    elif name == "disassoc_identical":
++        # Positive control: valid management Disassociation AP->STA, duplicate copies.
++        for i in range(12):
++            out.append((t + i * 20000, disassoc(CL, AP_A, AP_A, 500, reason=8)))
++    elif name == "qos_deauth_mixed":
++        # 12 native-duplicate QoS Null data frames followed by 12 unique real
++        # management Deauth frames on the same BSSID; only management frames may
++        # contribute to deauth raw/unique/duplicate accounting.
++        for i in range(12):
++            out.append((t + i * 10000, data_frame(AP_A, CL, AP_A, 113, b"\x06\x00", subtype=12)))
++        for i in range(12):
++            out.append((t + 200000 + i * 20000, deauth(CL, AP_A, AP_A, 2000 + i, reason=7)))
      elif name == "mgmt_bad_ie":
          # True positive: a real management beacon with an over-long SSID must
          # still raise LONGSSID.
 diff --git a/test/dot11_deauth/run.sh b/test/dot11_deauth/run.sh
-index f5839ae..f58d1e3 100755
+index f5839ae..ce9068c 100755
 --- a/test/dot11_deauth/run.sh
 +++ b/test/dot11_deauth/run.sh
-@@ -16,6 +16,9 @@ expect() {
+@@ -16,6 +16,12 @@ expect() {
      case "$1" in
          normal_ap_deauth)  echo "" ;;
          data_ie)           echo "" ;;
 +        qos_null_duplicate) echo "" ;;
 +        qos_null_unique) echo "" ;;
 +        qos_cf_poll_nod_duplicate) echo "" ;;
++        disassoc_flood) echo "DEAUTHFLOOD DEAUTHFLOODSUMMARY" ;;
++        disassoc_identical) echo "DEAUTHFLOODSUMMARY" ;;
++        qos_deauth_mixed) echo "DEAUTHFLOOD DEAUTHFLOODSUMMARY" ;;
          mgmt_bad_ie)       echo "LONGSSID" ;;
          chan_change)       echo "CHANCHANGE" ;;
          bar_flood)         echo "BARFLOOD" ;;
-@@ -56,7 +59,7 @@ expect_text() {
+@@ -53,10 +59,13 @@ expect_text() {
+         deauth_flood_mfp_req)   echo "Suspected spoofed or unprotected deauth" ;;
+         deauth_flood_mfp_down)  echo "Possible MFP downgrade" ;;
+         deauth_flood_multi)     echo "unique clients 3" ;;
++        disassoc_flood)         echo "reason 8" ;;
++        disassoc_identical)     echo "semantic_basis mixed" ;;
++        qos_deauth_mixed)       echo "Unicast deauth, reason 7" ;;
      esac
  }
  
 -ORDER="normal_ap_deauth data_ie mgmt_bad_ie chan_change bar_flood ba_only deauth_flood retry_flood retry_identical seq_wrap deauth_flood_protected deauth_flood_sae deauth_flood_mfp_down deauth_flood_wpa2_sta deauth_flood_mfp_req deauth_flood_multi normal_broadcast zero_bssid zero_source disassoc_zero broadcast_zero foreign_bssid foreign_same_ssid known_bssid"
-+ORDER="normal_ap_deauth data_ie qos_null_duplicate qos_null_unique qos_cf_poll_nod_duplicate mgmt_bad_ie chan_change bar_flood ba_only deauth_flood retry_flood retry_identical seq_wrap deauth_flood_protected deauth_flood_sae deauth_flood_mfp_down deauth_flood_wpa2_sta deauth_flood_mfp_req deauth_flood_multi normal_broadcast zero_bssid zero_source disassoc_zero broadcast_zero foreign_bssid foreign_same_ssid known_bssid"
++ORDER="normal_ap_deauth data_ie qos_null_duplicate qos_null_unique qos_cf_poll_nod_duplicate disassoc_flood disassoc_identical qos_deauth_mixed mgmt_bad_ie chan_change bar_flood ba_only deauth_flood retry_flood retry_identical seq_wrap deauth_flood_protected deauth_flood_sae deauth_flood_mfp_down deauth_flood_wpa2_sta deauth_flood_mfp_req deauth_flood_multi normal_broadcast zero_bssid zero_source disassoc_zero broadcast_zero foreign_bssid foreign_same_ssid known_bssid"
  
  printf "httpd_bind_address=127.0.0.1\nhttpd_port=%s\nremote_capture_enabled=false\nenable_logging=false\nhttpd_username=deauthtest\nhttpd_password=deauthtest\nhelper_binary_path=%s\ndeauth_event_log=%s\ndeauth_event_idle_ms=2000\nbarflood_alert=true\n" \
      "$PORT" "$K" "$WORK/deauth-events.jsonl" > "$WORK/override.conf"
-@@ -64,6 +67,7 @@ printf "httpd_bind_address=127.0.0.1\nhttpd_port=%s\nremote_capture_enabled=fals
+@@ -64,6 +73,7 @@ printf "httpd_bind_address=127.0.0.1\nhttpd_port=%s\nremote_capture_enabled=fals
  fail=0
  for sc in ${@:-$ORDER}; do
      mkdir -p "$WORK/$sc/home"
@@ -96,7 +124,7 @@ index f5839ae..f58d1e3 100755
      python3 -I "$HERE/deauth_pcaps.py" "$sc" "$WORK/$sc" > /dev/null || { echo "$sc: no pcap"; fail=1; continue; }
  
      src=()
-@@ -98,6 +102,7 @@ for a in json.load(sys.stdin):
+@@ -98,6 +108,7 @@ for a in json.load(sys.stdin):
  ')
  
      kill $pid; wait $pid 2>/dev/null
@@ -104,7 +132,7 @@ index f5839ae..f58d1e3 100755
  
      if [ $alive = 0 ]; then
          echo "FAIL $sc: Kismet exited before the alert query:"; tail -10 "$WORK/$sc/kismet.log"
-@@ -106,7 +111,12 @@ for a in json.load(sys.stdin):
+@@ -106,7 +117,12 @@ for a in json.load(sys.stdin):
      fi
  
      want=$(echo $(expect "$sc") | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')
@@ -118,3 +146,100 @@ index f5839ae..f58d1e3 100755
          if ! python3 - "$WORK/deauth-events.jsonl" <<'PY'
  import json, sys
  try:
+@@ -179,6 +195,96 @@ PY
+             echo "FAIL $sc: retry_identical JSONL check failed"
+             fail=1
+         fi
++    elif [ "$sc" = "disassoc_flood" ]; then
++        if ! python3 - "$WORK/deauth-events.jsonl" <<'PY'
++import json, sys
++try:
++    lines = open(sys.argv[1]).read().splitlines()
++except Exception as e:
++    print("jsonl missing:", e)
++    sys.exit(1)
++for line in lines:
++    try:
++        d = json.loads(line)
++    except Exception:
++        continue
++    if (d.get("bssid") == "02:00:00:00:DE:A1" and d.get("class") == "summary" and
++            d.get("observed_seq_min") == 400):
++        ok = (d.get("raw") == 12 and d.get("unique") == 12 and
++              d.get("duplicates") == 0 and d.get("reason") == 8 and
++              d.get("reason_ok") is True and d.get("semantic_basis") == "unique")
++        if not ok:
++            print("disassoc_flood summary mismatch:", d)
++            sys.exit(1)
++        print("disassoc_flood ok raw=12 unique=12 dup=0 reason=8")
++        sys.exit(0)
++print("disassoc_flood summary not found")
++sys.exit(1)
++PY
++        then
++            echo "FAIL $sc: disassoc_flood JSONL check failed"
++            fail=1
++        fi
++    elif [ "$sc" = "disassoc_identical" ]; then
++        if ! python3 - "$WORK/deauth-events.jsonl" <<'PY'
++import json, sys
++try:
++    lines = open(sys.argv[1]).read().splitlines()
++except Exception as e:
++    print("jsonl missing:", e)
++    sys.exit(1)
++for line in lines:
++    try:
++        d = json.loads(line)
++    except Exception:
++        continue
++    if (d.get("bssid") == "02:00:00:00:DE:A1" and d.get("class") == "summary" and
++            d.get("observed_seq_min") == 500):
++        ok = (d.get("raw") == 12 and d.get("unique") == 1 and
++              d.get("duplicates") == 11 and d.get("reason") == 8 and
++              d.get("semantic_basis") == "mixed")
++        if not ok:
++            print("disassoc_identical summary mismatch:", d)
++            sys.exit(1)
++        print("disassoc_identical ok raw=12 unique=1 dup=11 reason=8")
++        sys.exit(0)
++print("disassoc_identical summary not found")
++sys.exit(1)
++PY
++        then
++            echo "FAIL $sc: disassoc_identical JSONL check failed"
++            fail=1
++        fi
++    elif [ "$sc" = "qos_deauth_mixed" ]; then
++        if ! python3 - "$WORK/deauth-events.jsonl" <<'PY'
++import json, sys
++try:
++    lines = open(sys.argv[1]).read().splitlines()
++except Exception as e:
++    print("jsonl missing:", e)
++    sys.exit(1)
++for line in lines:
++    try:
++        d = json.loads(line)
++    except Exception:
++        continue
++    if (d.get("bssid") == "02:00:00:00:DE:A1" and d.get("class") == "summary" and
++            d.get("observed_seq_min") == 2000):
++        ok = (d.get("raw") == 12 and d.get("unique") == 12 and
++              d.get("duplicates") == 0 and d.get("reason") == 7 and
++              d.get("semantic_basis") == "unique")
++        if not ok:
++            print("qos_deauth_mixed summary mismatch:", d)
++            sys.exit(1)
++        print("qos_deauth_mixed ok raw=12 unique=12 dup=0 reason=7")
++        sys.exit(0)
++print("qos_deauth_mixed summary not found")
++sys.exit(1)
++PY
++        then
++            echo "FAIL $sc: qos_deauth_mixed JSONL check failed"
++            fail=1
++        fi
+     elif [ "$sc" = "seq_wrap" ]; then
+         if ! python3 - "$WORK/deauth-events.jsonl" <<'PY'
+ import json, sys
