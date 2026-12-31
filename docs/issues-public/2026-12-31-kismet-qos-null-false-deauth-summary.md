@@ -1,7 +1,7 @@
 # Kismet DEAUTHFLOODSUMMARY 假阳性：QoS Null 数据帧被 duplicate fast-path 当作 Deauth 聚合
 
 > 日期：2026-12-31
-> 状态：根因已定位；离线 hotfix 已完成 HF01–HF04（Normal 153/153；ASan/UBSan 129/129，**PASS WITH DOCUMENTED EXCLUSIONS**，**LeakSanitizer NOT VERIFIED**）；离线 RC tag `deauth-type-guard-hf04-rc1`；**生产部署待单独审批，当前生产仍为 `dfd8cfc7...`**
+> 状态：根因已定位；离线 hotfix 已完成 HF01–HF04（Normal 153/153；ASan/UBSan 129/129，**PASS WITH DOCUMENTED EXCLUSIONS**，**LeakSanitizer NOT VERIFIED**）；离线 RC tag `deauth-type-guard-hf04-rc1`；**Path H 独立 observation-OFF 生产 hotfix 已部署（2026-12-31 20:51 CST），24h canary 进行中，尚未最终验收**
 > 补丁：`patches/2026-12-31-kismet-deauth-management-type-guard.patch`
 > 影响组件：Kismet Wi-Fi deauth event aggregator V1（`phy_80211.cc` duplicate fast-path）
 > 受影响构建示例：本地 Kismet 二进制 SHA256 `dfd8cfc7b0e72d2e18dbd925043007be9428b8597c9e23450ea42ee1a6d8cf13`（Kismet 2026.10.R1 基线 + deauth event aggregator V1）
