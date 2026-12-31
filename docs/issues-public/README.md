@@ -36,3 +36,6 @@
 - [mt_wifi 7.6.7.3 v1.3-test 固件与升级验证](2026-12-29-mtwifi-v1.3-test.md)
   - 9011 OWE Transition 边界加固 + 9012 构建固件门禁，
     RAX3000M/Me 四机型测试发布（pre-release）
+- [mt_wifi 7.6.7.3 v1.3 final-rc1 灰度发布](2026-12-31-mtwifi-v1.3.md)
+  - 9013 ADDBA 拒绝路径 + 9014 BA 日志限速，RAX3000M/Me 4 + WR30U 2 镜像，
+    pre-release `mtwifi-sae-accept-v1.3`，四台测试 AP 保留配置升级并进入灰度 soak

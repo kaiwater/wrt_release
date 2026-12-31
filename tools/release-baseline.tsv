@@ -71,3 +71,4 @@ kaiwater/wrt_release	26.12.29_13.40.11_aliyun_ap8220_1g_oc_ppe_nss	964f56debc27	
 kaiwater/wrt_release	26.12.29_14.20.31_jdcloud_ipq60xx_ppe_nss	964f56debc27	openwrt-ppe-nss 7.3.11, AX6600 NSS Wi-Fi/PPE generic baseline, F2FS, PassWall+OpenClash, dynamic CN regd, luci-app-qca-ppe-qos, OAF excluded
 kaiwater/wrt_release	26.12.29_14.45.56_xiaomi_ax3600_ppe_nss	964f56debc27	openwrt-ppe-nss 7.3.11, Xiaomi AX3600 baseline, NSS Wi-Fi/PPE, UBIFS, dynamic CN regd, luci-app-qca-ppe-qos, no USB, OAF excluded
 kaiwater/wrt_release	26.12.30_03.53.31_aliyun_ap8220_ppe_nss	964f56debc27	openwrt-ppe-nss 7.3.11, AP8220 PassWall-only baseline, NSS Wi-Fi/PPE, UBIFS, dynamic CN regd, luci-app-qca-ppe-qos, OAF excluded
+kaiwater/immortalwrt-mt798x-build	mtwifi-sae-accept-v1.3	1e1ed3aa20cdcc01cc2c0cdd1a9d765a6d5eb070	mt_wifi 7.6.7.3 v1.3 final-rc1 9011/9013/9014 + 9012b image verification, kernel 6.12.122, MT7981 fw 20261117, RAX3000M/Me 4 + WR30U 2 profiles, gray soak
