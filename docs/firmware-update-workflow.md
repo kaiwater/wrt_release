@@ -15,6 +15,28 @@
 
 ---
 
+## 0. WR30U 发布基线（强制）
+
+适用于 **所有发行线、所有版本、所有渠道**（正式 release、pre-release、灰度、回退与后续版本）：
+
+- Xiaomi Mi Router WR30U（stock / ubootmod）**一律使用最小化软件包配置**：以
+  `kaiwater/immortalwrt-mt798x-build` 的 `defconfig/wr30u-minimal.config` 为基础
+  （按需仅追加 `kmod-nft-bridge` 等基础模块），并执行 defconfig 复核。
+- **WR30U 不含任何代理/旁路由/加速器组件**：不得选择或打入 OpenClash（`luci-app-openclash` /
+  `openclash`）、PassWall（`luci-app-passwall` / `passwall`）、`sing-box`、`xray-core`、
+  `haproxy` 及对应的 geodata/核心二进制；即使同一批构建的 RAX3000M/Me 使用
+  OpenClash/PassWall 配置，也不得将那些软件包配置套用到 WR30U。
+- 构建守卫（硬性）：
+  - `.config` 中不得出现 `CONFIG_PACKAGE_luci-app-openclash=y`、`CONFIG_PACKAGE_luci-app-passwall=y`、
+    `CONFIG_PACKAGE_openclash=y`、`CONFIG_PACKAGE_passwall=y`、`CONFIG_PACKAGE_haproxy=y`、
+    `CONFIG_PACKAGE_sing-box=y`、`CONFIG_PACKAGE_xray-core=y`；
+  - 最终 rootfs 不得包含 `etc/openclash`、`usr/share/openclash`、`usr/share/openclash-ui-app`、
+    `usr/sbin/haproxy` 等代理路径；WR30U 镜像输出应明确标注 minimal/无代理。
+- 该规则对 WR30U 的所有发行版固件一致；不得因机型批次、灰度或补丁版本而放宽。
+- 发布说明需注明 WR30U 为最小化无代理镜像；若误用非 minimal 配置，应停止发布/刷机并重建。
+
+---
+
 ## 1. 上游检查
 
 ```bash
