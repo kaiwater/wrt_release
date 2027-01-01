@@ -35,6 +35,16 @@
 - 该规则对 WR30U 的所有发行版固件一致；不得因机型批次、灰度或补丁版本而放宽。
 - 发布说明需注明 WR30U 为最小化无代理镜像；若误用非 minimal 配置，应停止发布/刷机并重建。
 
+### WR30U 恢复异常与健康备份（强制）
+
+- 每次升级前必须保留一份**健康备份**到 iCloud；升级后若出现 root 密码丢失（`/etc/shadow` 中 root 密码字段为空）、WiFi 无法起来、mtwifi 配置丢失或异常，按以下规则恢复：
+  1. **跳过已损坏版本的备份**：不得使用异常版本上刚生成的“最新备份”（例如 root hash 为空、DAT 已被重置的备份）；向前查找并核对上一份健康备份（升级前、root 密码非空、mtwifi 配置与 DAT 完整）。
+  2. 恢复前先核对健康备份内：`etc/shadow` root 密码字段长度非 0、`etc/config/wireless` 哈希、`etc/wireless/mediatek/mt7981.dbdc.b0.dat` / `b1.dat` 与其它 `/etc/wireless` 文件存在且哈希符合预期。
+  3. 以**最小必要范围**恢复：仅替换健康备份中的 root 密码行（保留当前镜像的其它账户行，避免恢复已删除账户/包配置）、`/etc/config/wireless`、`/etc/wireless/l1profile.dat` 与 `/etc/wireless/mediatek/*.dat`；文件属主/权限保持 root，`/etc/shadow` 600。
+  4. 恢复后确认 root 密码字段非空、`/etc/config/wireless` 与 DAT 哈希一致，执行 `wifi down && wifi up`（或必要时 reload）并确认主接口/SSID/信道恢复；不要仅因页面显示异常就全量回滚其它无关配置。
+- **每次刷机后都应检查 root 密码是否仍为健康备份中的状态**：OpenWrt sysupgrade 可能以新镜像的空白 `/etc/shadow` 覆盖/未保留 root 密码；若发现 root 密码被重置，立即按上述健康备份恢复，不等待下次重启。
+- 健康备份的识别与恢复过程必须脱敏记录（不写入密码哈希、私网地址、SSID、MAC、密钥），并在基线/验收记录中标注使用了哪一份备份及恢复结果。
+
 ---
 
 ## 1. 上游检查
