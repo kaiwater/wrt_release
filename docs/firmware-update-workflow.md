@@ -44,6 +44,9 @@
   4. 恢复后确认 root 密码字段非空、`/etc/config/wireless` 与 DAT 哈希一致，执行 `wifi down && wifi up`（或必要时 reload）并确认主接口/SSID/信道恢复；不要仅因页面显示异常就全量回滚其它无关配置。
 - **每次刷机后都应检查 root 密码是否仍为健康备份中的状态**：OpenWrt sysupgrade 可能以新镜像的空白 `/etc/shadow` 覆盖/未保留 root 密码；若发现 root 密码被重置，立即按上述健康备份恢复，不等待下次重启。
 - 健康备份的识别与恢复过程必须脱敏记录（不写入密码哈希、私网地址、SSID、MAC、密钥），并在基线/验收记录中标注使用了哪一份备份及恢复结果。
+- 若 `/root` 自定义脚本/工具、自定义 `/etc/init.d` 服务、`/etc/rc.local`、`/usr/bin` 自定义脚本或 `/etc/sysupgrade.conf` keep 列表在升级后丢失，说明新镜像默认 `sysupgrade.conf` 未保留自定义路径；必须从最后一份健康 mtwifi 备份**完整恢复这些配置与脚本**，恢复 `/etc/sysupgrade.conf` 的自定义 keep 列表，启用/启动对应服务，并核对 `/root` 关键脚本存在且权限正确，确保后续 sysupgrade 备份能继续包含 `/root/` 等路径。
+- 完整恢复时仍须遵守 WR30U minimal/无代理基线：跳过备份中的 `/etc/openclash/` 等代理二进制/目录；账户信息保留当前镜像的账户行，仅按上述规则恢复 root 密码行，避免把已移除代理包的用户/配置带入 WR30U。
+- 恢复完成后应重新生成一份健康备份到 iCloud（校验 SHA256），并确认备份内含 `root/rmac.sh` 等自定义脚本、`etc/shadow` root 密码字段非空、wireless 与 mtwifi DAT 哈希一致。
 
 ---
 
