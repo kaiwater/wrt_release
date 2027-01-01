@@ -50,6 +50,22 @@
 
 ---
 
+## 0.1 MT7981 崩溃诊断与自动恢复基线（强制，含 mainline）
+
+适用于所有 MT7981 版本与发行线（正式 release、pre-release、灰度、回退，以及 OpenWrt mainline 试验/长期版本），无独立 pstore 分区的 RAX3000M/Me 与带 `crash_log` 分区的 WR30U 均须保持：
+
+- **内核 panic 行为**：保持 `CONFIG_PANIC_ON_OOPS=y`（运行时 `/proc/sys/kernel/panic_on_oops=1`）和 `kernel.panic=3`（`/etc/sysctl.d/10-default.conf`）；任何构建/配置清理不得关闭 `panic_on_oops` 或删掉 `kernel.panic=3`。其含义是内核 Oops 会触发 panic 并等待 3 秒自动重启，避免带损坏状态继续运行，同时留出 pstore/串口落盘窗口。
+- **RAX3000M/Me（无独立 pstore/crash_log MTD 分区）**：保持 `CONFIG_PSTORE=y`、`CONFIG_PSTORE_RAM=y`、`CONFIG_PSTORE_CONSOLE=y`、`CONFIG_PSTORE_PMSG=y`，并保留 DTS `reserved-memory` 的 `ramoops@42ff0000`；运行时 `/sys/module/pstore/parameters/backend` 必须为 `ramoops`，`/sys/fs/pstore` 已挂载。
+- **WR30U（有 `crash_log` MTD 分区）**：保持 MTD pstore（`PSTORE_BLK`/`MTD_PSTORE` 绑定 `crash_log`，`crash_log` 可写，WR30U DTS 删除 `ramoops@42ff0000` 以避免双后端冲突）；运行时 backend 为 `pstore_blk` 并挂载 `/sys/fs/pstore`。
+- **验收门禁**：每次构建/刷机后核对 `panic_on_oops=1`、`panic=3`、对应 pstore backend 与 `/sys/fs/pstore` 挂载；发布前保留一次可控 Oops 验证记录（确认 Oops/panic 写入 pstore 且随后自动重启恢复），但不在正常生产设备上例行做破坏性注入。
+- **已知边界/后遗症**：
+  - `panic_on_oops=1` 会把原本可能“带病继续运行”的 Oops 变成一次重启；持续性的启动/驱动缺陷可能造成重启循环，因此仍须保留健康备份、串口/外部日志与人工断电恢复手段。
+  - RAX3000M/Me 的 `ramoops` 位于保留 RAM，只对热重启（panic/watchdog/软件重启）保留日志，冷断电或 bootloader 清空保留内存后会丢失；它不替代 MTD `crash_log`、串口或远程 syslog，占用的是少量保留内存、不产生 flash 磨损。
+  - `panic=3` 期间不会同步文件系统或完成网络上报；在 panic 路径上只依赖 pstore/串口等同步写入，日志容量有限且会被后续记录覆盖。
+- 该基线对上述机型的 mainline 与 chasey/ImmortalWrt 版本一致；升级/迁移至 mainline 后同样必须保留并在验收中核对，不得以“新版本默认不同”为由取消。
+
+--- 
+
 ## 1. 上游检查
 
 ```bash
