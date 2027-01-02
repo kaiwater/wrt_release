@@ -1,8 +1,7 @@
 diff --git a/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh b/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
-index aff4be2..71ad2cc 100644
 --- a/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
 +++ b/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
-@@ -23,17 +23,16 @@ xiaomi_initramfs_prepare() {
+@@ -23,17 +23,16 @@
  		return 1
  	fi
  
@@ -26,8 +25,8 @@ index aff4be2..71ad2cc 100644
 +	fi
  }
  
- # tplink_set_boot_idx <slot>: point TP-Link's U-Boot at a rootfs slot.
-@@ -659,8 +658,13 @@ platform_do_upgrade() {
+ # tplink_set_boot_idx <slot> [fw_env.config]: point TP-Link's U-Boot at a
+@@ -655,8 +654,13 @@
  		fw_setenv flag_try_sys1_failed 8
  		fw_setenv flag_try_sys2_failed 8
  
